@@ -5,7 +5,7 @@ import {
     DisplayView,
     JourneyPhase,
     getDefaultDestForDirection,
-    getInterchanges,
+    getDirectionalInterchanges,
     getRoute,
     getStationSequence
 } from './static/data.js';
@@ -125,21 +125,21 @@ async function refreshInterchangesIfNeeded(force = false) {
         return;
     }
 
-    const interchanges = getInterchanges(state.route, nextStationCode);
+    const interchanges = getDirectionalInterchanges(state.route, state.direction, nextStationCode);
     if (interchanges.length === 0) {
         state.interchangeSchedules = [];
         lastInterchangeKey = '';
         return;
     }
 
-    const key = `${state.route}-${nextStationCode}`;
+    const key = `${state.route}-${state.direction}-${nextStationCode}`;
     if (!force && key === lastInterchangeKey && state.interchangeSchedules.length > 0) {
         return;
     }
     lastInterchangeKey = key;
 
     const mySeq = opSeq;
-    const results = await fetchInterchangeSchedules(state.route, nextStationCode);
+    const results = await fetchInterchangeSchedules(state.route, nextStationCode, state.direction);
     if (mySeq !== opSeq) return;
     state.interchangeSchedules = results;
     UI.render(state);
@@ -449,6 +449,8 @@ function init() {
     if (params.has('route')) SETTINGS.route = params.get('route').toUpperCase();
     if (params.has('sta')) SETTINGS.station = params.get('sta').toUpperCase();
     if (params.has('dir')) SETTINGS.direction = params.get('dir').toUpperCase();
+    if (params.has('branch')) SETTINGS.branchDest = params.get('branch').toUpperCase();
+    if (params.has('side')) SETTINGS.mountedSide = params.get('side').toUpperCase();
     if (params.has('mode')) SETTINGS.mode = params.get('mode').toUpperCase();
     if (params.has('view')) SETTINGS.displayView = params.get('view').toUpperCase();
     if (params.has('train')) SETTINGS.selectedTrainIndex = Math.max(0, parseInt(params.get('train'), 10) || 0);
@@ -460,6 +462,7 @@ function init() {
 
     UI.setup({ onDockAction: handleDockAction });
     setupKeyboardShortcuts();
+    window.dispatchEvent(new CustomEvent('train-state-synced'));
 
     // Start immediately
     onJourneyConfigChanged();

@@ -1,6 +1,6 @@
 'use strict';
 
-import { getInterchanges, getRoute, getStation } from './static/data.js';
+import { getDirectionalInterchanges, getInterchanges, getRoute, getStation } from './static/data.js';
 
 const PRIMARY_URLS = [
     'https://mtr-paxload-proxy.oliviar.workers.dev?line={rt}&sta={stn}&lang=zh',
@@ -189,10 +189,12 @@ export async function fetchStationSchedule(line, sta, { ttl = CACHE_TTL_MS, incl
 }
 
 /**
- * Fetches live connecting train ETAs for all heavy-rail interchange lines at a station.
+ * Fetches live connecting train ETAs for all active directional interchange lines at a station.
  */
-export async function fetchInterchangeSchedules(currentRoute, stationCode) {
-    const interchanges = getInterchanges(currentRoute, stationCode);
+export async function fetchInterchangeSchedules(currentRoute, stationCode, direction = null) {
+    const interchanges = direction
+        ? getDirectionalInterchanges(currentRoute, direction, stationCode)
+        : getInterchanges(currentRoute, stationCode);
     if (interchanges.length === 0) return [];
 
     const tasks = interchanges.map(async (item) => {
@@ -204,6 +206,10 @@ export async function fetchInterchangeSchedules(currentRoute, stationCode) {
                 darkText: true,
                 walk: false,
                 isLRT: true,
+                targetDir: null,
+                towardsZh: '',
+                towardsEn: '',
+                crossPlatform: false,
                 trains: []
             };
         }
@@ -216,8 +222,14 @@ export async function fetchInterchangeSchedules(currentRoute, stationCode) {
 
         const nextTrains = [];
         if (sched.ok) {
-            if (sched.UP.length > 0) nextTrains.push(sched.UP[0]);
-            if (sched.DOWN.length > 0) nextTrains.push(sched.DOWN[0]);
+            if (item.targetDir === 'UP') {
+                nextTrains.push(...sched.UP.slice(0, 2));
+            } else if (item.targetDir === 'DOWN') {
+                nextTrains.push(...sched.DOWN.slice(0, 2));
+            } else {
+                if (sched.UP.length > 0) nextTrains.push(sched.UP[0]);
+                if (sched.DOWN.length > 0) nextTrains.push(sched.DOWN[0]);
+            }
         }
 
         return {
@@ -228,6 +240,10 @@ export async function fetchInterchangeSchedules(currentRoute, stationCode) {
             walk: Boolean(item.walk),
             isLRT: false,
             isDelay: sched.isDelay,
+            targetDir: item.targetDir ?? null,
+            towardsZh: item.towardsZh ?? '',
+            towardsEn: item.towardsEn ?? '',
+            crossPlatform: Boolean(item.crossPlatform),
             trains: nextTrains
         };
     });

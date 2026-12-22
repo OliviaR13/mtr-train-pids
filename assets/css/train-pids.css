@@ -547,19 +547,40 @@ html, body {
 
 .arrival-ic-bar-zh {
     font-family: var(--font-zh);
-    font-size: clamp(1.25rem, 4.5vmin, 3.25rem);
+    font-size: clamp(1.15rem, 4.1vmin, 2.95rem);
     font-weight: 800;
     color: var(--rtrain-ink);
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
     white-space: nowrap;
+}
+
+.arrival-ic-towards-zh {
+    font-size: 0.78em;
+    font-weight: 800;
+    margin-left: 0.25em;
 }
 
 .arrival-ic-bar-en {
     font-family: var(--font-en);
-    font-size: clamp(0.95rem, 3.1vmin, 2.25rem);
+    font-size: clamp(0.86rem, 2.65vmin, 1.95rem);
     font-weight: 700;
     color: var(--rtrain-ink);
     white-space: nowrap;
+}
+
+.arrival-ic-cross-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #0f1419;
+    color: var(--rtrain-yellow);
+    font-family: var(--font-zh);
+    font-size: clamp(0.74rem, 1.65vmin, 1.12rem);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .arrival-ic-bar-etas {
@@ -714,6 +735,16 @@ html, body {
     border-radius: 999px;
     background: #e2e8f0;
     color: #334155;
+    white-space: nowrap;
+}
+
+.ic-cross-pill {
+    font-size: 0.76rem;
+    font-weight: 800;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #07233a;
+    color: #ffd000;
     white-space: nowrap;
 }
 

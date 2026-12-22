@@ -176,8 +176,11 @@ const app = createApp({
             window.dispatchEvent(new CustomEvent('pids-journey-changed'));
         }
 
+        let isSyncingExternal = false;
+
         // Route change -> pick valid boarding station & reload boardable trains
         watch(routeRef, (newRoute) => {
+            if (isSyncingExternal) return;
             SETTINGS.route = newRoute;
             branchDestRef.value = '';
             const list = selectableStations.value;
@@ -193,6 +196,7 @@ const app = createApp({
         });
 
         watch([directionRef, branchDestRef], () => {
+            if (isSyncingExternal) return;
             SETTINGS.direction = directionRef.value;
             SETTINGS.branchDest = branchDestRef.value;
             const list = selectableStations.value;
@@ -207,6 +211,7 @@ const app = createApp({
         });
 
         watch([stationRef, modeRef], () => {
+            if (isSyncingExternal) return;
             SETTINGS.station = stationRef.value;
             SETTINGS.mode = modeRef.value;
             selectedTrainIndexRef.value = 0;
@@ -216,6 +221,7 @@ const app = createApp({
         });
 
         watch(selectedTrainIndexRef, (val) => {
+            if (isSyncingExternal) return;
             SETTINGS.selectedTrainIndex = val;
         });
 
@@ -233,6 +239,7 @@ const app = createApp({
             adhocRef,
             keepScreenOnRef
         ], () => {
+            if (isSyncingExternal) return;
             SETTINGS.carNumber = sanitizeCarNumber(carNumberRef.value, routeRef.value);
             SETTINGS.mountedSide = mountedSideRef.value;
             SETTINGS.displayView = displayViewRef.value;
@@ -249,10 +256,16 @@ const app = createApp({
         });
 
         function syncFromExternalState() {
+            isSyncingExternal = true;
+            routeRef.value = SETTINGS.route;
+            modeRef.value = SETTINGS.mode;
+            branchDestRef.value = SETTINGS.branchDest;
             stationRef.value = SETTINGS.station;
             directionRef.value = SETTINGS.direction;
+            mountedSideRef.value = SETTINGS.mountedSide;
             displayViewRef.value = SETTINGS.displayView;
             cabinBezelRef.value = SETTINGS.cabinBezel;
+            setTimeout(() => { isSyncingExternal = false; }, 0);
         }
 
         function ensureNoSleepVideo() {

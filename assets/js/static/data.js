@@ -583,6 +583,85 @@ export function getInterchanges(routeCode, stationCode) {
     return list.filter(item => item.line !== routeCode);
 }
 
+/*
+ * Authentic HK MTR directional interchange prompt rules for shared multi-station corridors:
+ * - Static DRM route maps still show all physical interchange stems via getInterchanges().
+ * - Active arrival prompts, approaching bars, and live interchange boards follow MTR's real
+ *   directional cross-platform guidance (specifying target direction or suppressing redundant stations).
+ */
+export const DIRECTIONAL_INTERCHANGE_RULES = {
+    TWL: {
+        UP: {
+            ADM: { ISL: { suppress: true } },
+            YMT: { KTL: { targetDir: 'DOWN', towardsZh: '往黃埔', towardsEn: 'To Whampoa', crossPlatform: false } },
+            MOK: { KTL: { targetDir: 'UP', towardsZh: '往調景嶺', towardsEn: 'To Tiu Keng Leng', crossPlatform: true } },
+            PRE: { KTL: { suppress: true } }
+        },
+        DOWN: {
+            PRE: { KTL: { targetDir: 'UP', towardsZh: '往調景嶺', towardsEn: 'To Tiu Keng Leng', crossPlatform: true } },
+            MOK: { KTL: { targetDir: 'DOWN', towardsZh: '往黃埔', towardsEn: 'To Whampoa', crossPlatform: true } },
+            YMT: { KTL: { suppress: true } },
+            ADM: { ISL: { targetDir: 'UP', towardsZh: '往柴灣', towardsEn: 'To Chai Wan', crossPlatform: true } },
+            CEN: { ISL: { targetDir: 'DOWN', towardsZh: '往堅尼地城', towardsEn: 'To Kennedy Town', crossPlatform: true } }
+        }
+    },
+    KTL: {
+        UP: {
+            YMT: { TWL: { targetDir: 'DOWN', towardsZh: '往中環', towardsEn: 'To Central', crossPlatform: false } },
+            MOK: { TWL: { targetDir: 'UP', towardsZh: '往荃灣', towardsEn: 'To Tsuen Wan', crossPlatform: true } },
+            PRE: { TWL: { suppress: true } },
+            YAT: { TKL: { targetDir: 'DOWN', towardsZh: '往北角', towardsEn: 'To North Point', crossPlatform: true } },
+            TIK: { TKL: { targetDir: 'UP', towardsZh: '往寶琳／康城', towardsEn: 'To Po Lam / LOHAS Park', crossPlatform: true } }
+        },
+        DOWN: {
+            YAT: { TKL: { suppress: true } },
+            PRE: { TWL: { targetDir: 'UP', towardsZh: '往荃灣', towardsEn: 'To Tsuen Wan', crossPlatform: true } },
+            MOK: { TWL: { targetDir: 'DOWN', towardsZh: '往中環', towardsEn: 'To Central', crossPlatform: true } },
+            YMT: { TWL: { suppress: true } }
+        }
+    },
+    ISL: {
+        UP: {
+            CEN: { TWL: { targetDir: 'UP', towardsZh: '往荃灣', towardsEn: 'To Tsuen Wan', crossPlatform: true } },
+            ADM: { TWL: { suppress: true } },
+            NOP: { TKL: { targetDir: 'UP', towardsZh: '往寶琳／康城', towardsEn: 'To Po Lam / LOHAS Park', crossPlatform: true } },
+            QUB: { TKL: { suppress: true } }
+        },
+        DOWN: {
+            QUB: { TKL: { targetDir: 'UP', towardsZh: '往寶琳／康城', towardsEn: 'To Po Lam / LOHAS Park', crossPlatform: false } },
+            NOP: { TKL: { targetDir: 'UP', towardsZh: '往寶琳／康城', towardsEn: 'To Po Lam / LOHAS Park', crossPlatform: true } },
+            ADM: { TWL: { targetDir: 'UP', towardsZh: '往荃灣', towardsEn: 'To Tsuen Wan', crossPlatform: true } },
+            CEN: { TWL: { suppress: true } }
+        }
+    },
+    TKL: {
+        UP: {
+            YAT: { KTL: { targetDir: 'DOWN', towardsZh: '往黃埔', towardsEn: 'To Whampoa', crossPlatform: true } },
+            TIK: { KTL: { suppress: true } }
+        },
+        DOWN: {
+            TIK: { KTL: { targetDir: 'DOWN', towardsZh: '往黃埔', towardsEn: 'To Whampoa', crossPlatform: true } },
+            YAT: { KTL: { suppress: true } },
+            QUB: { ISL: { targetDir: 'UP', towardsZh: '往柴灣', towardsEn: 'To Chai Wan', crossPlatform: false } },
+            NOP: { ISL: { targetDir: 'DOWN', towardsZh: '往堅尼地城', towardsEn: 'To Kennedy Town', crossPlatform: true } }
+        }
+    }
+};
+
+export function getDirectionalInterchanges(routeCode, direction, stationCode) {
+    const base = getInterchanges(routeCode, stationCode);
+    const rules = DIRECTIONAL_INTERCHANGE_RULES[routeCode]?.[direction]?.[stationCode];
+    if (!rules) return base;
+
+    const result = [];
+    for (const item of base) {
+        const rule = rules[item.line];
+        if (rule?.suppress) continue;
+        result.push(rule ? { ...item, ...rule } : item);
+    }
+    return result;
+}
+
 /* Real-world HK MTR inter-station travel times (seconds, undirected pair key "A-B") */
 const SEGMENT_DURATION_OVERRIDES = {
     'ADM-TST': 155,
