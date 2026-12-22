@@ -59,13 +59,13 @@ function renderMindGapIconSvg(mirrored = false) {
     const transform = mirrored ? ' transform="translate(64,0) scale(-1,1)"' : '';
     return `
         <svg class="gap-icon-svg" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <circle cx="32" cy="32" r="29" fill="#ffffff" stroke="#c81e2b" stroke-width="5"/>
+            <circle cx="32" cy="32" r="29" fill="#f3f4f6" stroke="#e03a1e" stroke-width="5.2"/>
             <g${transform}>
-                <rect x="8" y="42" width="17" height="10" rx="1.5" fill="#16283f"/>
-                <rect x="37" y="44" width="19" height="8" rx="1.5" fill="#16283f"/>
-                <path d="M26 49 L35 49" stroke="#c81e2b" stroke-width="2.6" stroke-linecap="round"/>
-                <path d="M22 14 L29 14 L33 32 L45 36 C47 36.7 48 38.5 47.4 40.3 C46.8 42 44.8 42.6 42.8 42 L26.5 37.5 C24.6 37 23.5 35.5 23 33.4 L22 14 Z" fill="#16283f"/>
-                <path d="M38 22 L44 18 M40 27 L47 25" stroke="#c81e2b" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M9 40 L25 40 L25 56 A26 26 0 0 1 9 44 Z" fill="#8b949e"/>
+                <path d="M36 42 L55 42 A26 26 0 0 1 36 57 Z" fill="#8b949e"/>
+                <rect x="44" y="13" width="9" height="27" rx="1.5" fill="#1b2a3d"/>
+                <path d="M18 16 L25 16 L30 31 L42 35 C44 35.8 44.8 37.6 44 39.2 C43.2 40.7 41.3 41.2 39.5 40.5 L24 35.5 C22.2 34.8 21.2 33.4 20.6 31.5 L18 16 Z" fill="#1b2a3d"/>
+                <circle cx="31" cy="46" r="10.5" fill="none" stroke="#e03a1e" stroke-width="2.4"/>
             </g>
         </svg>
     `;
@@ -84,7 +84,7 @@ function getDoorOpenRelationship(routeCode, stationCode, direction) {
     if (isThisSide) {
         return {
             isThisSide: true,
-            zh: '請由此門落車',
+            zh: '請在這邊落車',
             en: 'Please exit this side'
         };
     }
@@ -98,31 +98,37 @@ function getDoorOpenRelationship(routeCode, stationCode, direction) {
 /**
  * Helper to draw an SVG bilingual station label cleanly below a coordinate (x, y).
  */
-function svgStationLabel(x, y, code, isPassed, zhSize, enSize, anchor = 'middle') {
+function svgStationLabel(x, y, code, isPassed, zhSize, enSize, anchor = 'middle', maxWidth = 0) {
     const st = getStation(code);
     const { zh, en } = splitBilingual(st?.name || code);
     const passedCls = isPassed ? ' svg-passed' : '';
+    const estEnW = en.length * enSize * 0.56;
+    const fitAttr = maxWidth > 0 && estEnW > maxWidth
+        ? ` textLength="${Math.round(maxWidth)}" lengthAdjust="spacingAndGlyphs"`
+        : '';
     return `
         <text x="${x}" y="${y}" text-anchor="${anchor}" class="svg-zh${passedCls}" font-size="${zhSize}">${escapeHtml(zh)}</text>
-        <text x="${x}" y="${y + Math.round(enSize * 1.32)}" text-anchor="${anchor}" class="svg-en${passedCls}" font-size="${enSize}">${escapeHtml(en)}</text>
+        <text x="${x}" y="${y + Math.round(enSize * 1.55)}" text-anchor="${anchor}" class="svg-en${passedCls}" font-size="${enSize}"${fitAttr}>${escapeHtml(en)}</text>
     `;
 }
 
 /**
- * Helper to draw authentic vertical colored interchange stem(s) rising UP from (x, trackY).
+ * Helper to draw authentic vertical colored interchange stem(s) rising flush UP from behind the station dot.
+ * Passed stations NEVER show interchange stems (exact pixel match to uploaded R-Train video!).
  */
 function svgInterchangeStems(x, trackY, routeCode, code, isPassed, isZoom) {
+    if (isPassed) return '';
+
     const interchanges = getInterchanges(routeCode, code);
     if (interchanges.length === 0) return '';
 
     const visible = interchanges.slice(0, 3);
-    const stemW = isZoom ? 14 : 9;
-    const stemH = isZoom ? 44 : 30;
-    const gap = isZoom ? 4 : 3;
+    const stemW = isZoom ? 24 : 16;
+    const stemH = isZoom ? 66 : 52;
+    const gap = isZoom ? 5 : 3;
     const totalW = visible.length * stemW + (visible.length - 1) * gap;
     const startX = x - totalW / 2;
-    const stemTop = trackY - stemH - (isZoom ? 10 : 6);
-    const opacity = isPassed ? 0.35 : 1;
+    const stemTop = trackY - stemH;
 
     let stems = '';
     visible.forEach((ic, idx) => {
@@ -131,85 +137,90 @@ function svgInterchangeStems(x, trackY, routeCode, code, isPassed, isZoom) {
         stems += `<rect x="${sx}" y="${stemTop}" width="${stemW}" height="${stemH}" rx="${stemW / 2}" fill="${color}"/>`;
     });
 
-    // Bilingual label stack above stem (extra spacing when 3 lines stack, e.g. Admiralty!)
     const multi = visible.length >= 3;
-    const zhSize = isZoom ? (multi ? 13 : 15) : (multi ? 9.5 : 11);
-    const enSize = isZoom ? (multi ? 9.5 : 11) : (multi ? 7 : 8);
-    const lineStep = isZoom ? (multi ? 26 : 29) : (multi ? 20 : 22);
+    const zhSize = isZoom ? (multi ? 16 : 21) : (multi ? 12.5 : 15.5);
+    const enSize = isZoom ? (multi ? 11.5 : 14.5) : (multi ? 8.5 : 10.5);
+    const lineStep = isZoom ? (multi ? 31 : 38) : (multi ? 24 : 29);
     let labels = '';
     visible.forEach((ic, idx) => {
         const icRoute = ic.isLRT ? { name: '輕鐵|Light Rail' } : getRoute(ic.line);
         const { zh, en } = splitBilingual(icRoute.name);
-        const baseY = stemTop - 6 - (visible.length - 1 - idx) * lineStep;
+        const baseY = stemTop - 8 - (visible.length - 1 - idx) * lineStep;
         labels += `
-            <text x="${x}" y="${baseY - enSize - 2}" text-anchor="middle" class="svg-ic-zh" font-size="${zhSize}">${escapeHtml(zh)}</text>
+            <text x="${x}" y="${baseY - enSize - 3}" text-anchor="middle" class="svg-ic-zh" font-size="${zhSize}">${escapeHtml(zh)}</text>
             <text x="${x}" y="${baseY}" text-anchor="middle" class="svg-ic-en" font-size="${enSize}">${escapeHtml(en)}</text>
         `;
     });
 
-    return `<g opacity="${opacity}">${stems}${labels}</g>`;
+    return `<g>${stems}${labels}</g>`;
 }
 
 /**
- * Draws an animated crisp moving arrow `→` at (cx, cy).
- * Outer <g> positions on the track; inner <g class="svg-arrow-anim"> animates relative translateX.
+ * Draws the authentic MTR white-filled, black-outlined right-pointing block arrow (⇨).
+ * Outer <g> positions & rotates along the track leg; inner <g class="svg-arrow-anim"> gently pulses forward.
  */
-function svgDirectionArrow(cx, cy, color = '#4b5563', scale = 1) {
+function svgDirectionArrow(cx, cy, angleDeg = 0, scale = 1) {
     return `
-        <g transform="translate(${cx},${cy}) scale(${scale})">
+        <g transform="translate(${cx},${cy}) rotate(${angleDeg}) scale(${scale})">
             <g class="svg-arrow-anim">
-                <path d="M-11,0 L7,0 M2,-6 L9,0 L2,6" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M-11,-3.6 L0.5,-3.6 L0.5,-8.6 L11.5,0 L0.5,8.6 L0.5,3.6 L-11,3.6 Z"
+                      fill="#ffffff" stroke="#0f1419" stroke-width="2" stroke-linejoin="round"/>
             </g>
         </g>
     `;
 }
 
 /**
- * Draws the East Rail Line Racecourse (馬場 只限賽馬日) curved bypass arc between SHT and UNI above FOT.
+ * Draws the exact East Rail Line Racecourse (馬場 只限賽馬日) compact U-arch above Fo Tan.
+ * Turns grey once passed (matching video 00:04:54 & 00:09:25!).
  */
-function svgRacecourseArc(xSht, xFot, xUni, trackY, viaRac, isPassedAll, isZoom) {
-    const arcY = trackY - (isZoom ? 66 : 48);
-    const strokeW = isZoom ? 10 : 7;
-    const activeColor = '#53b7e8';
-    const passedColor = '#b0b8c1';
-    const strokeCol = isPassedAll ? passedColor : activeColor;
-    const dashAttr = viaRac ? '' : (isZoom ? 'stroke-dasharray="12 10" stroke-linecap="butt"' : 'stroke-dasharray="8 7" stroke-linecap="butt"');
-    const r = isZoom ? 13 : 9;
-    const zhSize = isZoom ? 16 : 11.5;
-    const enSize = isZoom ? 11.5 : 8;
+function svgRacecourseArc(xSht, xFot, xUni, trackY, viaRac, isPassedRac, isZoom) {
+    const xL = (xSht + xFot) / 2;
+    const xR = (xFot + xUni) / 2;
+    const arcY = trackY - (isZoom ? 84 : 56);
+    const rCorner = isZoom ? 26 : 18;
+    const strokeW = isZoom ? 19 : 13;
+    const strokeCol = isPassedRac ? '#939ca6' : '#53b7e8';
+    const dashAttr = viaRac
+        ? ''
+        : (isZoom ? 'stroke-dasharray="32 14" stroke-linecap="butt"' : 'stroke-dasharray="22 10" stroke-linecap="butt"');
+    const r = isZoom ? 19 : 14;
+    const zhSize = isZoom ? 28 : 20;
+    const enSize = isZoom ? 15.5 : 11.5;
+    const passedCls = isPassedRac ? ' svg-passed' : '';
 
     return `
-        <g opacity="${isPassedAll ? 0.55 : 1}">
-            <path d="M ${xSht} ${trackY} Q ${(xSht + xFot) / 2} ${arcY} ${xFot} ${arcY} Q ${(xFot + xUni) / 2} ${arcY} ${xUni} ${trackY}"
+        <g>
+            <path d="M ${xL} ${trackY} L ${xL} ${arcY + rCorner} Q ${xL} ${arcY} ${xL + rCorner} ${arcY} L ${xR - rCorner} ${arcY} Q ${xR} ${arcY} ${xR} ${arcY + rCorner} L ${xR} ${trackY}"
                   fill="none" stroke="${strokeCol}" stroke-width="${strokeW}" ${dashAttr}/>
-            <circle cx="${xFot}" cy="${arcY}" r="${r}" fill="${viaRac && !isPassedAll ? '#ffd000' : '#ffffff'}" stroke="${isPassedAll ? '#94a3b8' : '#11161d'}" stroke-width="${isZoom ? 3.5 : 2.5}"/>
-            <text x="${xFot}" y="${arcY - r - (isZoom ? 20 : 14)}" text-anchor="middle" class="svg-zh${isPassedAll ? ' svg-passed' : ''}" font-size="${zhSize}">馬場 <tspan font-size="${Math.round(zhSize * 0.78)}">(只限賽馬日)</tspan></text>
-            <text x="${xFot}" y="${arcY - r - (isZoom ? 6 : 4)}" text-anchor="middle" class="svg-en${isPassedAll ? ' svg-passed' : ''}" font-size="${enSize}">Racecourse (Race days only)</text>
+            <circle cx="${xFot}" cy="${arcY}" r="${r}" fill="${viaRac && !isPassedRac ? '#ffd000' : '#ffffff'}" stroke="${isPassedRac ? '#7c8691' : '#0f1419'}" stroke-width="${isZoom ? 4.5 : 3.5}"/>
+            <text x="${xFot}" y="${arcY - r - (isZoom ? 28 : 20)}" text-anchor="middle" class="svg-zh${passedCls}" font-size="${zhSize}">馬場 <tspan font-size="${Math.round(zhSize * 0.72)}">(只限賽馬日)</tspan></text>
+            <text x="${xFot}" y="${arcY - r - (isZoom ? 9 : 6)}" text-anchor="middle" class="svg-en${passedCls}" font-size="${enSize}">Racecourse (Race days only)</text>
         </g>
     `;
 }
 
 /**
- * Renders the authentic MTR R-Train / Q-Train precision vector SVG Dynamic Route Map:
- * - Supports 5-station Zoomed Departure view (clean, huge, no top pill / navy bar)
- * - Supports Full-line EAL (with Racecourse arc + Sheung Shui Y-fork LOW/LMC with dashed inactive branch!)
- * - Supports Full-line TKL (with Tseung Kwan O Y-fork POA/LHP!)
- * - Supports Smart Focus or Full Overview for all 10 MTR heavy rail lines!
+ * Renders the authentic MTR R-Train / Q-Train precision vector SVG Dynamic Route Map
+ * in exact 2x native LCD coordinates (1280 x 364 = 2x of 640 x 182):
+ * - Mode A: 5-station Zoomed Departure view (clean, huge, full-bleed track bars, no top/bottom chrome)
+ * - Mode B: Full-line / Smart DRM with exact Racecourse U-arch, Y-forks (greyed inactive branch once passed),
+ *   passed stems hidden, and white-filled black-outlined block arrow ⇨.
  */
 function buildDrmSvgContent(state, route, isZoomMode) {
     const stations = state.stations;
     const nextIdx = state.nextIndex;
     const routeColor = route.color;
-    const passedColor = '#b4bcc5';
+    const passedColor = '#939ca6';
+    const passedStroke = '#7c8691';
     const W = 1280;
 
     // ------------------------------------------------------------
-    // MODE A: 5-STATION ZOOMED DEPARTURE VIEW (Matches video 00:00:14, 00:00:52, 00:01:18...)
+    // MODE A: 5-STATION ZOOMED DEPARTURE VIEW (Exact match to 01_zoom_exc.png!)
     // ------------------------------------------------------------
     if (isZoomMode) {
-        const trackY = 152;
-        const barH = 19;
-        // Choose up to 5 stops centered around prev -> NEXT -> upcoming
+        const trackY = 176;
+        const barH = 26;
         let start = Math.max(0, nextIdx - 2);
         if (nextIdx === 1) start = 0;
         let end = Math.min(stations.length - 1, start + 4);
@@ -223,99 +234,111 @@ function buildDrmSvgContent(state, route, isZoomMode) {
             slice.includes('SHS') &&
             (slice.includes('LOW') || slice.includes('LMC'));
 
-        const padL = 115;
-        const padR = hasEalForkInWindow ? 245 : 115;
+        const padL = 152;
+        const padR = hasEalForkInWindow ? 290 : 152;
         const mainSlice = hasEalForkInWindow ? slice.slice(0, -1) : slice;
         const step = mainSlice.length > 1 ? (W - padL - padR) / (mainSlice.length - 1) : 0;
         const xs = mainSlice.map((_, i) => padL + i * step);
 
-        let svg = '';
+        let trackLayer = '';
+        let overlayLayer = '';
 
-        // EAL Racecourse arc if SHT & FOT & UNI appear in zoomed window
+        // Track bars extending cleanly off-edge when more stations exist before/after window
+        const leftTrackStart = start > 0 ? 0 : xs[0];
+        const rightTrackEnd = (!hasEalForkInWindow && end < stations.length - 1) ? W : xs[mainSlice.length - 1];
+
+        const prevIdxInMain = Math.min(Math.max(0, relNext - 1), mainSlice.length - 1);
+        if (relNext > 0 && xs.length > 0) {
+            const xEndPass = xs[prevIdxInMain];
+            trackLayer += `<line x1="${leftTrackStart}" y1="${trackY}" x2="${xEndPass}" y2="${trackY}" stroke="${passedColor}" stroke-width="${barH}" stroke-linecap="butt"/>`;
+        }
+        if (relNext < mainSlice.length && xs.length > 0) {
+            const xStartUp = relNext > 0 ? xs[relNext - 1] : leftTrackStart;
+            trackLayer += `<line x1="${xStartUp}" y1="${trackY}" x2="${rightTrackEnd}" y2="${trackY}" stroke="${routeColor}" stroke-width="${barH}" stroke-linecap="butt"/>`;
+            if (relNext > 0) {
+                const arrowX = (xs[relNext - 1] + xs[relNext]) / 2;
+                overlayLayer += svgDirectionArrow(arrowX, trackY, 0, 1.35);
+            }
+        }
+
+        // EAL Racecourse U-arch if SHT & FOT & UNI appear in zoomed window
         if (state.route === 'EAL' && mainSlice.includes('SHT') && mainSlice.includes('FOT') && mainSlice.includes('UNI')) {
             const iS = mainSlice.indexOf('SHT');
             const iF = mainSlice.indexOf('FOT');
             const iU = mainSlice.indexOf('UNI');
-            const passedRac = nextIdx > start + iU;
-            svg += svgRacecourseArc(xs[iS], xs[iF], xs[iU], trackY, state.viaRoute === 'RAC', passedRac, true);
-        }
-
-        // Track bars
-        const prevIdxInMain = Math.min(Math.max(0, relNext - 1), mainSlice.length - 1);
-        if (relNext > 0 && xs.length > 1) {
-            const xEndPass = xs[prevIdxInMain];
-            svg += `<line x1="${xs[0]}" y1="${trackY}" x2="${xEndPass}" y2="${trackY}" stroke="${passedColor}" stroke-width="${barH}" stroke-linecap="round"/>`;
-        }
-        if (relNext < mainSlice.length) {
-            const xStartUp = relNext > 0 ? xs[relNext - 1] : xs[0];
-            const xEndUp = xs[mainSlice.length - 1];
-            svg += `<line x1="${xStartUp}" y1="${trackY}" x2="${xEndUp}" y2="${trackY}" stroke="${routeColor}" stroke-width="${barH}" stroke-linecap="round"/>`;
-            if (relNext > 0) {
-                const arrowX = (xs[relNext - 1] + xs[relNext]) / 2;
-                svg += svgDirectionArrow(arrowX, trackY, '#1f2937', 1.15);
-            }
+            const passedRac = nextIdx > start + iF;
+            trackLayer += svgRacecourseArc(xs[iS], xs[iF], xs[iU], trackY, state.viaRoute === 'RAC', passedRac, true);
         }
 
         // EAL Y-fork at right end of zoomed window (SHS -> LOW / LMC)
         if (hasEalForkInWindow) {
             const xShs = xs[mainSlice.length - 1];
-            const xForkEnd = W - 110;
-            const yLow = trackY - 52;
-            const yLmc = trackY + 52;
+            const xBend = xShs + 96;
+            const xForkEnd = W - 115;
+            const yLow = trackY - 76;
+            const yLmc = trackY + 76;
             const toLmc = state.destCode === 'LMC';
             const shsIdxGlobal = start + mainSlice.length - 1;
-            const passedShs = nextIdx > shsIdxGlobal;
+            const atBranchLeg = nextIdx > shsIdxGlobal;
 
             const lowActive = !toLmc;
             const lmcActive = toLmc;
-            svg += `<path d="M ${xShs} ${trackY} L ${xShs + 58} ${yLow} L ${xForkEnd} ${yLow}" fill="none" stroke="${lowActive ? routeColor : routeColor}" stroke-width="${barH - 3}" ${lowActive ? '' : 'stroke-dasharray="14 9"'} stroke-linejoin="round" stroke-linecap="round"/>`;
-            svg += `<path d="M ${xShs} ${trackY} L ${xShs + 58} ${yLmc} L ${xForkEnd} ${yLmc}" fill="none" stroke="${lmcActive ? routeColor : routeColor}" stroke-width="${barH - 3}" ${lmcActive ? '' : 'stroke-dasharray="14 9"'} stroke-linejoin="round" stroke-linecap="round"/>`;
+            const lowCol = (!lowActive && atBranchLeg) ? passedColor : routeColor;
+            const lmcCol = (!lmcActive && atBranchLeg) ? passedColor : routeColor;
 
-            if (passedShs) {
-                svg += svgDirectionArrow((xShs + 58 + xForkEnd) / 2, toLmc ? yLmc : yLow, '#1f2937', 1.1);
+            trackLayer += `<path d="M ${xShs} ${trackY} L ${xBend} ${yLow} L ${xForkEnd} ${yLow}" fill="none" stroke="${lowCol}" stroke-width="${barH - 4}" ${lowActive ? 'stroke-linecap="round"' : 'stroke-dasharray="36 16" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+            trackLayer += `<path d="M ${xShs} ${trackY} L ${xBend} ${yLmc} L ${xForkEnd} ${yLmc}" fill="none" stroke="${lmcCol}" stroke-width="${barH - 4}" ${lmcActive ? 'stroke-linecap="round"' : 'stroke-dasharray="36 16" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+
+            if (atBranchLeg) {
+                const targetY = toLmc ? yLmc : yLow;
+                const angle = Math.atan2(targetY - trackY, xBend - xShs) * 180 / Math.PI;
+                overlayLayer += svgDirectionArrow((xShs + xBend) / 2, (trackY + targetY) / 2, angle, 1.25);
             }
 
-            // LOW & LMC dots & labels
-            const lowFlash = lowActive && nextIdx === stations.length - 1 && state.phase !== JourneyPhase.DOCKED;
-            const lmcFlash = lmcActive && nextIdx === stations.length - 1 && state.phase !== JourneyPhase.DOCKED;
-            svg += `<circle cx="${xForkEnd}" cy="${yLow}" r="15" fill="${lowActive ? '#ffd000' : '#ffffff'}" stroke="#11161d" stroke-width="4" class="${lowFlash ? 'svg-next-flash' : ''}"/>`;
-            svg += `<circle cx="${xForkEnd}" cy="${yLmc}" r="15" fill="${lmcActive ? '#ffd000' : '#ffffff'}" stroke="#11161d" stroke-width="4" class="${lmcFlash ? 'svg-next-flash' : ''}"/>`;
-            svg += svgStationLabel(xForkEnd, yLow + 34, 'LOW', !lowActive, 22, 13);
-            svg += svgStationLabel(xForkEnd, yLmc + 34, 'LMC', !lmcActive, 22, 13);
+            const lowFlash = lowActive && atBranchLeg && state.phase !== JourneyPhase.DOCKED;
+            const lmcFlash = lmcActive && atBranchLeg && state.phase !== JourneyPhase.DOCKED;
+            overlayLayer += `<circle cx="${xForkEnd}" cy="${yLow}" r="19" fill="${lowActive ? '#ffd000' : '#ffffff'}" stroke="${lowActive ? '#000000' : passedStroke}" stroke-width="4.5" class="${lowFlash ? 'svg-next-flash' : ''}"/>`;
+            overlayLayer += `<circle cx="${xForkEnd}" cy="${yLmc}" r="19" fill="${lmcActive ? '#ffd000' : '#ffffff'}" stroke="${lmcActive ? '#000000' : passedStroke}" stroke-width="4.5" class="${lmcFlash ? 'svg-next-flash' : ''}"/>`;
+            overlayLayer += svgStationLabel(xForkEnd, yLow + 48, 'LOW', !lowActive, 30, 17);
+            overlayLayer += svgStationLabel(xForkEnd, yLmc + 48, 'LMC', !lmcActive, 30, 17);
         }
 
-        // Stations & interchange stems
+        // Interchange stems behind station circles
+        mainSlice.forEach((code, i) => {
+            const globalIdx = start + i;
+            const isPassed = globalIdx < nextIdx;
+            trackLayer += svgInterchangeStems(xs[i], trackY, state.route, code, isPassed, true);
+        });
+
+        // Station dots & labels
         mainSlice.forEach((code, i) => {
             const globalIdx = start + i;
             const isPassed = globalIdx < nextIdx;
             const isNext = globalIdx === nextIdx;
             const x = xs[i];
 
-            svg += svgInterchangeStems(x, trackY, state.route, code, isPassed, true);
-
             if (hasEalForkInWindow && code === 'SHS') {
-                // Authentic tall vertical Sheung Shui junction pill!
-                const fillCol = isPassed ? '#ffffff' : (isNext ? '#ffd000' : '#ffd000');
+                const fillCol = isPassed ? '#faf8ef' : (isNext && state.phase === JourneyPhase.DOCKED ? '#ffffff' : '#ffd000');
                 const flashCls = isNext && state.phase !== JourneyPhase.DOCKED ? 'svg-next-flash' : '';
-                svg += `<rect x="${x - 13}" y="${trackY - 26}" width="26" height="52" rx="13" fill="${fillCol}" stroke="${isPassed ? '#94a3b8' : '#11161d'}" stroke-width="4" class="${flashCls}"/>`;
-                svg += svgStationLabel(x, trackY + 52, code, isPassed, 24, 14);
+                overlayLayer += `<rect x="${x - 16}" y="${trackY - 40}" width="32" height="76" rx="16" fill="${fillCol}" stroke="${isPassed ? passedStroke : '#000000'}" stroke-width="4.5" class="${flashCls}"/>`;
+                overlayLayer += svgStationLabel(x, trackY + 66, code, isPassed, 34, 18.5);
             } else {
-                const r = isNext ? 17 : 15;
+                const r = 21;
                 const fillCol = isPassed ? '#ffffff' : (isNext && state.phase === JourneyPhase.DOCKED ? '#ffffff' : '#ffd000');
-                const strokeCol = isPassed ? '#94a3b8' : '#11161d';
+                const strokeCol = isPassed ? passedStroke : '#000000';
                 const flashCls = isNext && state.phase !== JourneyPhase.DOCKED ? 'svg-next-flash' : '';
-                svg += `<circle cx="${x}" cy="${trackY}" r="${r}" fill="${fillCol}" stroke="${strokeCol}" stroke-width="4.2" class="${flashCls}"/>`;
-                svg += svgStationLabel(x, trackY + 44, code, isPassed, 25, 14.5);
+                overlayLayer += `<circle cx="${x}" cy="${trackY}" r="${r}" fill="${fillCol}" stroke="${strokeCol}" stroke-width="4.8" class="${flashCls}"/>`;
+                overlayLayer += svgStationLabel(x, trackY + 56, code, isPassed, 36, 19.5);
             }
         });
 
-        return svg;
+        return trackLayer + overlayLayer;
     }
 
     // ------------------------------------------------------------
-    // MODE B: AUTHENTIC FULL-LINE / SMART DRM VIEW (Matches video 00:00:19 - 00:03:58!)
+    // MODE B: AUTHENTIC FULL-LINE / SMART DRM VIEW (Exact match to 02_cruise_exc_clean.png & 12_terminus_lmc.png!)
     // ------------------------------------------------------------
-    const trackY = 152;
+    const trackY = 184;
     const isEalFullFork =
         state.route === 'EAL' &&
         state.direction === 'UP' &&
@@ -341,7 +364,6 @@ function buildDrmSvgContent(state, route, isZoomMode) {
         offsetIdx = s;
     }
 
-    // Strip branch terminus for special Y-fork rendering at right side
     let mainList = visibleStations;
     if (isEalFullFork) {
         mainList = visibleStations.slice(0, -1); // ends at SHS
@@ -351,144 +373,163 @@ function buildDrmSvgContent(state, route, isZoomMode) {
     }
 
     const n = mainList.length;
-    const padL = n > 16 ? 34 : 50;
-    const padR = isEalFullFork ? 132 : (isTklFullFork ? 210 : (n > 16 ? 34 : 50));
+    const padL = n > 16 ? 38 : 56;
+    const padR = isEalFullFork ? 206 : (isTklFullFork ? 250 : (n > 16 ? 38 : 56));
     const step = n > 1 ? (W - padL - padR) / (n - 1) : 0;
     const xs = mainList.map((_, i) => padL + i * step);
 
-    const barH = n > 18 ? 10 : 14;
-    const dotR = n > 18 ? 8.5 : 11;
-    const zhSize = n > 18 ? 13 : (n > 12 ? 16 : 19);
-    const enSize = n > 18 ? 8 : (n > 12 ? 9.5 : 11.5);
+    const barH = n > 18 ? 16 : 22;
+    const dotR = n > 18 ? 10.5 : 14;
+    const zhSize = n > 18 ? 16 : (n > 12 ? 21.5 : 26);
+    const enSize = n > 18 ? 9 : (n > 12 ? 10.6 : 13.8);
+    const labelMaxW = step > 0 ? Math.max(48, step * 0.88) : 0;
 
-    let svg = '';
-
-    // EAL Racecourse arc above Fo Tan (exact video look!)
-    if (state.route === 'EAL' && mainList.includes('SHT') && mainList.includes('FOT') && mainList.includes('UNI')) {
-        const iS = mainList.indexOf('SHT');
-        const iF = mainList.indexOf('FOT');
-        const iU = mainList.indexOf('UNI');
-        const passedRac = nextIdx > offsetIdx + iU;
-        svg += svgRacecourseArc(xs[iS], xs[iF], xs[iU], trackY, state.viaRoute === 'RAC', passedRac, false);
-    }
+    let trackLayer = '';
+    let overlayLayer = '';
 
     // Main horizontal track bars (passed grey + upcoming route-colored)
     const relNext = nextIdx - offsetIdx;
-    const clampedNextInMain = Math.min(Math.max(0, relNext), n - 1);
 
     if (relNext > 0 && n > 1) {
         const passedEndIdx = Math.min(relNext - 1, n - 1);
-        svg += `<line x1="${xs[0]}" y1="${trackY}" x2="${xs[passedEndIdx]}" y2="${trackY}" stroke="${passedColor}" stroke-width="${barH}" stroke-linecap="round"/>`;
+        trackLayer += `<line x1="${xs[0]}" y1="${trackY}" x2="${xs[passedEndIdx]}" y2="${trackY}" stroke="${passedColor}" stroke-width="${barH}" stroke-linecap="round"/>`;
     }
 
     if (relNext < n && n > 1) {
         const startUpIdx = Math.max(0, relNext - 1);
-        svg += `<line x1="${xs[startUpIdx]}" y1="${trackY}" x2="${xs[n - 1]}" y2="${trackY}" stroke="${routeColor}" stroke-width="${barH}" stroke-linecap="round"/>`;
+        trackLayer += `<line x1="${xs[startUpIdx]}" y1="${trackY}" x2="${xs[n - 1]}" y2="${trackY}" stroke="${routeColor}" stroke-width="${barH}" stroke-linecap="round"/>`;
         if (relNext > 0) {
             const arrowX = (xs[relNext - 1] + xs[relNext]) / 2;
-            svg += svgDirectionArrow(arrowX, trackY, '#1f2937', n > 16 ? 0.72 : 0.88);
+            overlayLayer += svgDirectionArrow(arrowX, trackY, 0, n > 16 ? 0.85 : 1.05);
         }
-    } else if (n === 1) {
-        // Single point safety
     }
 
-    // EAL Y-Fork (上水 SHS -> upper 羅湖 LOW / lower 落馬洲 LMC, matching video 100%!)
+    // EAL Racecourse compact U-arch above Fo Tan (turns grey once past Fo Tan!)
+    if (state.route === 'EAL' && mainList.includes('SHT') && mainList.includes('FOT') && mainList.includes('UNI')) {
+        const iS = mainList.indexOf('SHT');
+        const iF = mainList.indexOf('FOT');
+        const iU = mainList.indexOf('UNI');
+        const passedRac = nextIdx > offsetIdx + iF;
+        trackLayer += svgRacecourseArc(xs[iS], xs[iF], xs[iU], trackY, state.viaRoute === 'RAC', passedRac, false);
+    }
+
+    // EAL Y-Fork (上水 SHS -> upper 羅湖 LOW / lower 落馬洲 LMC, exact video pixel match!)
     if (isEalFullFork) {
         const xShs = xs[n - 1];
-        const xBranch = W - 46;
-        const yLow = trackY - 46;
-        const yLmc = trackY + 46;
+        const xBend = xShs + 104;
+        const xBranch = W - 56;
+        const yLow = 104;
+        const yLmc = 238;
         const toLmc = state.destCode === 'LMC';
         const shsGlobalIdx = offsetIdx + n - 1;
         const atBranchLeg = nextIdx > shsGlobalIdx;
 
-        // Upper branch: LOW (sky-blue dashed when inactive, solid when active — exact video match!)
         const lowActive = !toLmc;
-        svg += `<path d="M ${xShs} ${trackY} L ${xShs + 46} ${yLow} L ${xBranch} ${yLow}" fill="none" stroke="${routeColor}" stroke-width="${barH - 2}" ${lowActive ? 'stroke-linecap="round"' : 'stroke-dasharray="10 9" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
-        // Lower branch: LMC
         const lmcActive = toLmc;
-        svg += `<path d="M ${xShs} ${trackY} L ${xShs + 46} ${yLmc} L ${xBranch} ${yLmc}" fill="none" stroke="${routeColor}" stroke-width="${barH - 2}" ${lmcActive ? 'stroke-linecap="round"' : 'stroke-dasharray="10 9" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+        const lowCol = (!lowActive && atBranchLeg) ? passedColor : routeColor;
+        const lmcCol = (!lmcActive && atBranchLeg) ? passedColor : routeColor;
+
+        trackLayer += `<path d="M ${xShs} ${trackY - 10} L ${xBend} ${yLow} L ${xBranch} ${yLow}" fill="none" stroke="${lowCol}" stroke-width="${barH - 2}" ${lowActive ? 'stroke-linecap="round"' : 'stroke-dasharray="34 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+        trackLayer += `<path d="M ${xShs} ${trackY + 10} L ${xBend} ${yLmc} L ${xBranch} ${yLmc}" fill="none" stroke="${lmcCol}" stroke-width="${barH - 2}" ${lmcActive ? 'stroke-linecap="round"' : 'stroke-dasharray="34 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
 
         if (atBranchLeg) {
-            const midX = xShs + 26;
-            const midY = toLmc ? trackY + 25 : trackY - 25;
-            svg += svgDirectionArrow(midX, midY, '#1f2937', 0.8);
+            const startY = toLmc ? trackY + 10 : trackY - 10;
+            const targetY = toLmc ? yLmc : yLow;
+            const midX = (xShs + xBend) / 2 + 4;
+            const midY = (startY + targetY) / 2;
+            const angle = Math.atan2(targetY - startY, xBend - xShs) * 180 / Math.PI;
+            overlayLayer += svgDirectionArrow(midX, midY, angle, 1.0);
         }
 
         const lowFlash = lowActive && atBranchLeg && state.phase !== JourneyPhase.DOCKED;
         const lmcFlash = lmcActive && atBranchLeg && state.phase !== JourneyPhase.DOCKED;
-        svg += `<circle cx="${xBranch}" cy="${yLow}" r="${dotR}" fill="${lowActive ? '#ffd000' : '#ffffff'}" stroke="${lowActive ? '#11161d' : '#64748b'}" stroke-width="3" class="${lowFlash ? 'svg-next-flash' : ''}"/>`;
-        svg += `<circle cx="${xBranch}" cy="${yLmc}" r="${dotR}" fill="${lmcActive ? '#ffd000' : '#ffffff'}" stroke="${lmcActive ? '#11161d' : '#64748b'}" stroke-width="3" class="${lmcFlash ? 'svg-next-flash' : ''}"/>`;
-        svg += svgStationLabel(xBranch, yLow + 24, 'LOW', !lowActive, 15, 9);
-        svg += svgStationLabel(xBranch, yLmc + 24, 'LMC', !lmcActive, 15, 9);
+        overlayLayer += `<circle cx="${xBranch}" cy="${yLow}" r="${dotR}" fill="${lowActive ? '#ffd000' : '#ffffff'}" stroke="${lowActive ? '#000000' : (atBranchLeg ? passedStroke : '#0f1419')}" stroke-width="3.8" class="${lowFlash ? 'svg-next-flash' : ''}"/>`;
+        overlayLayer += `<circle cx="${xBranch}" cy="${yLmc}" r="${dotR}" fill="${lmcActive ? '#ffd000' : '#ffffff'}" stroke="${lmcActive ? '#000000' : (atBranchLeg ? passedStroke : '#0f1419')}" stroke-width="3.8" class="${lmcFlash ? 'svg-next-flash' : ''}"/>`;
+        overlayLayer += svgStationLabel(xBranch, yLow + 40, 'LOW', !lowActive && atBranchLeg, 22, 12);
+        overlayLayer += svgStationLabel(xBranch, yLmc + 36, 'LMC', !lmcActive && atBranchLeg, 22, 12);
     }
 
     // TKL Y-Fork (將軍澳 TKO -> upper 坑口 HAH -> 寶琳 POA / lower 康城 LHP)
     if (isTklFullFork) {
         const xTko = xs[n - 1];
-        const xHah = xTko + 76;
-        const xPoa = W - 46;
-        const yUp = trackY - 40;
-        const yDn = trackY + 40;
+        const xBend = xTko + 56;
+        const xHah = xTko + 108;
+        const xPoa = W - 56;
+        const yUp = 114;
+        const yDn = 238;
         const toLhp = state.destCode === 'LHP';
         const tkoGlobalIdx = offsetIdx + n - 1;
+        const atBranchLeg = nextIdx > tkoGlobalIdx;
 
         const poaActive = !toLhp;
         const lhpActive = toLhp;
+        const poaCol = (!poaActive && atBranchLeg) ? passedColor : routeColor;
+        const lhpCol = (!lhpActive && atBranchLeg) ? passedColor : routeColor;
 
-        // Upper POA branch
-        svg += `<path d="M ${xTko} ${trackY} L ${xTko + 38} ${yUp} L ${xPoa} ${yUp}" fill="none" stroke="${routeColor}" stroke-width="${barH - 2}" ${poaActive ? 'stroke-linecap="round"' : 'stroke-dasharray="10 9" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
-        // Lower LHP branch
-        svg += `<path d="M ${xTko} ${trackY} L ${xTko + 38} ${yDn} L ${xPoa} ${yDn}" fill="none" stroke="${routeColor}" stroke-width="${barH - 2}" ${lhpActive ? 'stroke-linecap="round"' : 'stroke-dasharray="10 9" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+        trackLayer += `<path d="M ${xTko} ${trackY - 8} L ${xBend} ${yUp} L ${xPoa} ${yUp}" fill="none" stroke="${poaCol}" stroke-width="${barH - 2}" ${poaActive ? 'stroke-linecap="round"' : 'stroke-dasharray="30 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+        trackLayer += `<path d="M ${xTko} ${trackY + 8} L ${xBend} ${yDn} L ${xPoa} ${yDn}" fill="none" stroke="${lhpCol}" stroke-width="${barH - 2}" ${lhpActive ? 'stroke-linecap="round"' : 'stroke-dasharray="30 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
 
         const hahPassed = poaActive && nextIdx > tkoGlobalIdx + 1;
         const hahNext = poaActive && nextIdx === tkoGlobalIdx + 1;
         const poaNext = poaActive && nextIdx === tkoGlobalIdx + 2;
         const lhpNext = lhpActive && nextIdx === tkoGlobalIdx + 1;
 
-        svg += `<circle cx="${xHah}" cy="${yUp}" r="${dotR}" fill="${!poaActive || hahPassed ? '#ffffff' : '#ffd000'}" stroke="${poaActive && !hahPassed ? '#11161d' : '#64748b'}" stroke-width="3" class="${hahNext && state.phase !== JourneyPhase.DOCKED ? 'svg-next-flash' : ''}"/>`;
-        svg += `<circle cx="${xPoa}" cy="${yUp}" r="${dotR}" fill="${poaActive ? '#ffd000' : '#ffffff'}" stroke="${poaActive ? '#11161d' : '#64748b'}" stroke-width="3" class="${poaNext && state.phase !== JourneyPhase.DOCKED ? 'svg-next-flash' : ''}"/>`;
-        svg += `<circle cx="${xPoa}" cy="${yDn}" r="${dotR}" fill="${lhpActive ? '#ffd000' : '#ffffff'}" stroke="${lhpActive ? '#11161d' : '#64748b'}" stroke-width="3" class="${lhpNext && state.phase !== JourneyPhase.DOCKED ? 'svg-next-flash' : ''}"/>`;
+        if (hahNext || lhpNext) {
+            const startY = lhpNext ? trackY + 8 : trackY - 8;
+            const targetY = lhpNext ? yDn : yUp;
+            const angle = Math.atan2(targetY - startY, xBend - xTko) * 180 / Math.PI;
+            overlayLayer += svgDirectionArrow((xTko + xBend) / 2, (startY + targetY) / 2, angle, 0.95);
+        } else if (poaNext) {
+            overlayLayer += svgDirectionArrow((xHah + xPoa) / 2, yUp, 0, 0.95);
+        }
 
-        svg += svgStationLabel(xHah, yUp + 24, 'HAH', !poaActive || hahPassed, 15, 9);
-        svg += svgStationLabel(xPoa, yUp + 24, 'POA', !poaActive, 15, 9);
-        svg += svgStationLabel(xPoa, yDn + 24, 'LHP', !lhpActive, 15, 9);
+        overlayLayer += `<circle cx="${xHah}" cy="${yUp}" r="${dotR}" fill="${!poaActive || hahPassed ? '#ffffff' : '#ffd000'}" stroke="${poaActive && !hahPassed ? '#000000' : passedStroke}" stroke-width="3.6" class="${hahNext && state.phase !== JourneyPhase.DOCKED ? 'svg-next-flash' : ''}"/>`;
+        overlayLayer += `<circle cx="${xPoa}" cy="${yUp}" r="${dotR}" fill="${poaActive ? '#ffd000' : '#ffffff'}" stroke="${poaActive ? '#000000' : passedStroke}" stroke-width="3.6" class="${poaNext && state.phase !== JourneyPhase.DOCKED ? 'svg-next-flash' : ''}"/>`;
+        overlayLayer += `<circle cx="${xPoa}" cy="${yDn}" r="${dotR}" fill="${lhpActive ? '#ffd000' : '#ffffff'}" stroke="${lhpActive ? '#000000' : passedStroke}" stroke-width="3.6" class="${lhpNext && state.phase !== JourneyPhase.DOCKED ? 'svg-next-flash' : ''}"/>`;
+
+        overlayLayer += svgStationLabel(xHah, yUp + 36, 'HAH', !poaActive || hahPassed, 20, 11);
+        overlayLayer += svgStationLabel(xPoa, yUp + 36, 'POA', !poaActive, 20, 11);
+        overlayLayer += svgStationLabel(xPoa, yDn + 36, 'LHP', !lhpActive, 20, 11);
     }
 
-    // Draw main-line station dots, interchange stems & labels
+    // Interchange stems drawn behind station circles (skipped automatically for passed stations!)
+    mainList.forEach((code, i) => {
+        const globalIdx = offsetIdx + i;
+        const isPassed = globalIdx < nextIdx;
+        trackLayer += svgInterchangeStems(xs[i], trackY, state.route, code, isPassed, false);
+    });
+
+    // Main-line station dots & labels
     mainList.forEach((code, i) => {
         const globalIdx = offsetIdx + i;
         const isPassed = globalIdx < nextIdx;
         const isNext = globalIdx === nextIdx;
         const x = xs[i];
 
-        svg += svgInterchangeStems(x, trackY, state.route, code, isPassed, false);
-
         const isJunctionPill = (isEalFullFork && code === 'SHS') || (isTklFullFork && code === 'TKO');
         if (isJunctionPill) {
-            const fillCol = isPassed ? '#ffffff' : (isNext && state.phase === JourneyPhase.DOCKED ? '#ffffff' : '#ffd000');
+            const fillCol = isPassed ? '#faf8ef' : (isNext && state.phase === JourneyPhase.DOCKED ? '#ffffff' : '#ffd000');
             const flashCls = isNext && state.phase !== JourneyPhase.DOCKED ? 'svg-next-flash' : '';
-            svg += `<rect x="${x - 10}" y="${trackY - 22}" width="20" height="44" rx="10" fill="${fillCol}" stroke="${isPassed ? '#94a3b8' : '#11161d'}" stroke-width="3.2" class="${flashCls}"/>`;
-            svg += svgStationLabel(x, trackY + 42, code, isPassed, zhSize, enSize);
+            overlayLayer += `<rect x="${x - 13}" y="${trackY - 40}" width="26" height="64" rx="13" fill="${fillCol}" stroke="${isPassed ? passedStroke : '#000000'}" stroke-width="3.8" class="${flashCls}"/>`;
+            overlayLayer += svgStationLabel(x, trackY + 46, code, isPassed, zhSize, enSize, 'middle', labelMaxW);
         } else {
-            const r = isNext ? dotR + 2 : dotR;
             const fillCol = isPassed ? '#ffffff' : (isNext && state.phase === JourneyPhase.DOCKED ? '#ffffff' : '#ffd000');
-            const strokeCol = isPassed ? '#94a3b8' : '#11161d';
+            const strokeCol = isPassed ? passedStroke : '#000000';
             const flashCls = isNext && state.phase !== JourneyPhase.DOCKED ? 'svg-next-flash' : '';
-            svg += `<circle cx="${x}" cy="${trackY}" r="${r}" fill="${fillCol}" stroke="${strokeCol}" stroke-width="3.2" class="${flashCls}"/>`;
+            overlayLayer += `<circle cx="${x}" cy="${trackY}" r="${dotR}" fill="${fillCol}" stroke="${strokeCol}" stroke-width="3.8" class="${flashCls}"/>`;
 
             // Stagger slightly on ultra-dense 20+ station TML full view so adjacent Chinese names never touch
-            const yOffset = n > 19 && i % 2 === 1 ? 56 : 34;
-            svg += svgStationLabel(x, trackY + yOffset, code, isPassed, zhSize, enSize);
+            const yOffset = n > 19 && i % 2 === 1 ? 64 : 42;
+            overlayLayer += svgStationLabel(x, trackY + yOffset, code, isPassed, zhSize, enSize, 'middle', labelMaxW);
         }
     });
 
-    return svg;
+    return trackLayer + overlayLayer;
 }
 
 /**
- * Builds the contextual cycling messages for the authentic dark navy bottom bar (#07233a)
- * exactly matching the uploaded R-Train video!
+ * Builds approaching-only messages for the authentic dark navy bottom bar (#07233a) on DRM.
+ * NEVER shown during cruising (CRUISING) and NEVER shows Mind-the-Gap while cruising!
  */
 function buildNavyTickerSlides(state, route, nextStation) {
     const slides = [];
@@ -496,7 +537,7 @@ function buildNavyTickerSlides(state, route, nextStation) {
     const isTerminus = state.nextIndex >= state.stations.length - 1;
     const routeNames = splitBilingual(route.name);
 
-    // 1. Terminus sequence (exact match to video 00:09:25 - 00:10:05!)
+    // 1. Terminus approach sequence (exact match to video 00:09:25 - 00:10:05)
     if (isTerminus) {
         slides.push({ type: 'text', text: `這是${routeNames.zh}的終點站`, isEn: false });
         slides.push({ type: 'text', text: `End of the ${routeNames.en}`, isEn: true });
@@ -507,23 +548,16 @@ function buildNavyTickerSlides(state, route, nextStation) {
         return slides;
     }
 
-    // 2. Interchange line slides ([white pill]—color—[yellow pill] 屯馬綫 / Tuen Ma Line + live ETA!)
+    // 2. Interchange approach slides ([white vertical capsule]—color—[flashing circle] 屯馬綫 / Tuen Ma Line)
     const interchanges = getInterchanges(state.route, nextCode);
     for (const ic of interchanges) {
         const icRoute = ic.isLRT ? { name: '輕鐵|Light Rail', color: '#d3a809' } : getRoute(ic.line);
         const icNames = splitBilingual(icRoute.name);
-        const liveSched = state.interchangeSchedules?.find(s => s.line === ic.line);
-        let liveSnippet = '';
-        if (SETTINGS.showInterchangeEta && liveSched?.trains?.length > 0) {
-            const t0 = liveSched.trains[0];
-            const dName = splitBilingual(t0.destStation?.name || t0.dest);
-            liveSnippet = `往${dName.zh} ${formatInterchangeEta(t0)}`;
-        }
-        slides.push({ type: 'interchange', color: icRoute.color, text: icNames.zh, isEn: false, liveSnippet });
-        slides.push({ type: 'interchange', color: icRoute.color, text: icNames.en, isEn: true, liveSnippet });
+        slides.push({ type: 'interchange', color: icRoute.color, text: icNames.zh, isEn: false });
+        slides.push({ type: 'interchange', color: icRoute.color, text: icNames.en, isEn: true });
     }
 
-    // 3. EAL Fanling / Sheung Shui branch notice (exact match to video 00:08:03 - 00:08:45!)
+    // 3. EAL Fanling / Sheung Shui branch notice (exact match to video 00:08:03 - 00:08:45)
     if (state.route === 'EAL' && state.direction === 'UP' && (nextCode === 'FAN' || nextCode === 'SHS')) {
         slides.push({
             type: 'bilingual-stack',
@@ -540,10 +574,6 @@ function buildNavyTickerSlides(state, route, nextStation) {
             en: 'Passengers going to LOHAS Park or Po Lam, please check train destination and interchange at Tseung Kwan O if necessary'
         });
     }
-
-    // 5. Standard Mind-the-Gap bilingual cycle (exact match to video!)
-    slides.push({ type: 'text', text: '請小心月台空隙', isEn: false });
-    slides.push({ type: 'text', text: 'Please mind the gap', isEn: true });
 
     return slides;
 }
@@ -649,7 +679,7 @@ class TrainPidsUI {
             appShell.classList.toggle('cabin-bezel', Boolean(SETTINGS.cabinBezel));
         }
 
-        this.renderHeader(state, route, destStation);
+        this.renderHeader(state, route, destStation, nextStation);
         this.renderDRM(state, route, nextStation);
         this.renderArrivalScreen(state, route, nextStation, destStation);
         this.renderInterchangeBoard(state, route, nextStation);
@@ -659,7 +689,7 @@ class TrainPidsUI {
         this.syncQuickDock(state);
     }
 
-    renderHeader(state, route, destStation) {
+    renderHeader(state, route, destStation, nextStation) {
         const header = document.getElementById('train-header');
         if (!header) return;
 
@@ -668,6 +698,8 @@ class TrainPidsUI {
 
         const routeName = splitBilingual(route.name);
         const destName = splitBilingual(destStation?.name);
+        const nextName = splitBilingual(nextStation?.name);
+        const etaInfo = formatEtaLabel(state.ttnt, state.phase, state.remainingSec, state.terminated);
 
         const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
         setTxt('hdr-line-zh', routeName.zh);
@@ -679,6 +711,17 @@ class TrainPidsUI {
         if (elVia) elVia.style.display = (state.route === 'EAL' && state.viaRoute === 'RAC') ? 'inline-flex' : 'none';
         const elDelay = document.getElementById('hdr-delay-tag');
         if (elDelay) elDelay.style.display = state.isDelay ? 'inline-flex' : 'none';
+
+        // Compact live next-station ETA pill in #train-header (keeps the 3.516:1 LCD 100% pure MTR)
+        const elEta = document.getElementById('hdr-next-eta');
+        if (elEta) {
+            const platHtml = state.plat
+                ? `<span class="header-eta-plat${route.darkText ? ' dark-text' : ''}">${escapeHtml(state.plat)}</span>`
+                : '';
+            const staPrefix = nextName.zh ? `${nextName.zh} · ` : '';
+            elEta.innerHTML = `${platHtml}<span>${escapeHtml(staPrefix + etaInfo.zh)}</span>`;
+            elEta.style.display = 'inline-flex';
+        }
 
         const isFirstClass = state.firstClassCar != null && SETTINGS.carNumber === state.firstClassCar;
         document.getElementById('hdr-car-badge')?.classList.toggle('first-class', isFirstClass);
@@ -711,17 +754,24 @@ class TrainPidsUI {
     renderDRM(state, route, nextStation) {
         const routeName = splitBilingual(route.name);
         const doorInfo = getDoorOpenRelationship(state.route, nextStation?.initials, state.direction);
-        const etaInfo = formatEtaLabel(state.ttnt, state.phase, state.remainingSec, state.terminated);
         const isZoomMode = Boolean(state.isZoomIntro);
+        const isDocked = state.phase === JourneyPhase.DOCKED;
+        const isDeparting = state.phase === JourneyPhase.DEPARTING;
 
-        // Top row hidden during the 5-station Zoomed Departure intro (exact match to video!)
+        // Top row hidden during the 5-station Zoomed Departure intro (exact match to 01_zoom_exc.png)
         const topRow = document.getElementById('drm-top-row');
         if (topRow) topRow.classList.toggle('zoom-clean', isZoomMode);
 
         // Top-left Green/Yellow exit-side pill
         const capsule = document.getElementById('drm-door-capsule');
         if (capsule) {
-            capsule.className = `exit-side-pill ${doorInfo.isThisSide ? 'this-side' : 'opposite-side'}`;
+            const cls = [
+                'exit-side-pill',
+                doorInfo.isThisSide ? 'this-side' : 'opposite-side',
+                isDocked ? 'plain-docked' : '',
+                isDeparting ? 'is-hidden' : ''
+            ].filter(Boolean).join(' ');
+            capsule.className = cls;
             capsule.innerHTML = `
                 <span class="exit-pill-zh">${escapeHtml(doorInfo.zh)}</span>
                 <span class="exit-pill-en">${escapeHtml(doorInfo.en)}</span>
@@ -734,45 +784,38 @@ class TrainPidsUI {
         if (lZh) lZh.textContent = routeName.zh;
         if (lEn) lEn.textContent = routeName.en;
 
-        // Precision Vector SVG Map
+        // Precision Vector SVG Map (1280 x 364 = exact 2x of 640 x 182 R-Train LCD)
         const svgEl = document.getElementById('drm-svg-canvas');
         if (svgEl) {
             svgEl.innerHTML = buildDrmSvgContent(state, route, isZoomMode);
         }
 
-        // Authentic Dark Navy Bottom Ticker Bar (#07233a)
+        // Authentic Dark Navy Bottom Bar (#07233a):
+        // STRICTLY HIDDEN while cruising toward next station (exact match to 02_cruise_exc_clean.png & user feedback!)
+        // Shown ONLY when approaching (ARRIVING) an interchange, branch junction, or terminus.
         const navyBar = document.getElementById('drm-navy-ticker');
         if (navyBar) {
-            navyBar.classList.toggle('is-hidden', isZoomMode);
-            if (!isZoomMode) {
-                // Left: Platform circle + live sub-minute countdown
-                const leftEl = document.getElementById('ticker-left-eta');
-                if (leftEl) {
-                    const platHtml = state.plat
-                        ? `<span class="ticker-plat-dot${route.darkText ? ' dark-text' : ''}">${escapeHtml(state.plat)}</span>`
-                        : '';
-                    leftEl.innerHTML = `${platHtml}<span>${escapeHtml(etaInfo.zh)}</span>`;
-                }
+            const slides = (!isZoomMode && state.phase === JourneyPhase.ARRIVING)
+                ? buildNavyTickerSlides(state, route, nextStation)
+                : [];
 
-                // Center: Cycling authentic MTR message (Interchange / Mind the Gap / Branch / Terminus)
+            if (slides.length === 0) {
+                navyBar.classList.add('is-hidden');
+            } else {
+                navyBar.classList.remove('is-hidden');
                 const centerEl = document.getElementById('ticker-center-msg');
                 if (centerEl) {
-                    const slides = buildNavyTickerSlides(state, route, nextStation);
                     const slideIdx = Math.floor(Date.now() / 4000) % slides.length;
                     const slide = slides[slideIdx];
 
                     if (slide.type === 'interchange') {
-                        const liveChip = slide.liveSnippet
-                            ? `<span class="ticker-live-ic-eta">${escapeHtml(slide.liveSnippet)}</span>`
-                            : '';
                         centerEl.innerHTML = `
                             <span class="ticker-ic-symbol" style="--ic-color:${slide.color}">
                                 <span class="ticker-ic-pill-w"></span>
                                 <span class="ticker-ic-bar"></span>
-                                <span class="ticker-ic-pill-y"></span>
+                                <span class="ticker-ic-circle"></span>
                             </span>
                             <span class="ticker-main-text${slide.isEn ? ' is-en' : ''}">${escapeHtml(slide.text)}</span>
-                            ${liveChip}
                         `;
                     } else if (slide.type === 'bilingual-stack') {
                         centerEl.innerHTML = `
@@ -785,31 +828,6 @@ class TrainPidsUI {
                         centerEl.innerHTML = `<span class="ticker-main-text${slide.isEn ? ' is-en' : ''}">${escapeHtml(slide.text)}</span>`;
                     }
                 }
-
-                // Right: Compact live Car Loading strip
-                const miniPax = document.getElementById('drm-mini-pax');
-                if (miniPax) {
-                    const count = state.carCount || route.carCount;
-                    const loadMap = new Map();
-                    if (state.hasFullPaxLoad && Array.isArray(state.paxLoad)) {
-                        for (const item of state.paxLoad) {
-                            loadMap.set(parseInt(item.car, 10), item.availability);
-                        }
-                    }
-                    let html = '';
-                    for (let c = 1; c <= count; c++) {
-                        const avail = loadMap.get(c) || 'U';
-                        const cls = [
-                            'mini-pax-cell',
-                            `load-${avail}`,
-                            c === 1 ? 'is-head' : '',
-                            c === state.firstClassCar ? 'is-first-class' : '',
-                            c === SETTINGS.carNumber ? 'is-current' : ''
-                        ].filter(Boolean).join(' ');
-                        html += `<span class="${cls}" title="Car ${c}">${c === state.firstClassCar ? '頭' : c}</span>`;
-                    }
-                    miniPax.innerHTML = html;
-                }
             }
         }
     }
@@ -817,26 +835,26 @@ class TrainPidsUI {
     /**
      * Renders the iconic R-Train / Q-Train Station Arrival & Mind-the-Gap / Doors-Closing Screen
      * (pixel-faithful to photo-1.jpg AND the uploaded R-Train video!)
-     * Upper stage shows ONLY the clean bilingual station name; at interchange stations,
-     * the bottom strip cycles between the yellow Mind-the-Gap bar and the dark-navy Interchange bar.
+     * - Upper 70%: pure #e5e5e5 with top-left exit pill + giant `站名 ○ Station Name`
+     * - Lower 30%: ALWAYS yellow (#ffd000) bottom strip with crisp black ink;
+     *   at interchange stations, cycles directly on that yellow strip between Mind-the-Gap and Interchange prompt.
      */
     renderArrivalScreen(state, route, nextStation, destStation) {
         const nextName = splitBilingual(nextStation?.name);
         const doorInfo = getDoorOpenRelationship(state.route, nextStation?.initials, state.direction);
-        const etaInfo = formatEtaLabel(state.ttnt, state.phase, state.remainingSec, state.terminated);
         const isDeparting = state.phase === JourneyPhase.DEPARTING;
-        const isDockedThisSide = state.phase === JourneyPhase.DOCKED && doorInfo.isThisSide;
+        const isDocked = state.phase === JourneyPhase.DOCKED;
 
         // Top-left Exit-Side pill:
-        // - Approaching: Green (this side) / Yellow (opposite side) capsule
-        // - Docked on this side: clean text-only "請由此門落車 Please exit this side" (matching video & photo-1.jpg!)
+        // - Approaching: Green (#1ba81a) or Yellow (#ffd000) capsule
+        // - Docked: plain black text without capsule (matches kot_arrival.png, huh_arrival.png & photo-1.jpg)
         // - Departing / doors closing: hidden
         const exitPill = document.getElementById('arrival-exit-pill');
         if (exitPill) {
             const cls = [
                 'exit-side-pill',
                 doorInfo.isThisSide ? 'this-side' : 'opposite-side',
-                isDockedThisSide ? 'plain-docked' : '',
+                isDocked ? 'plain-docked' : '',
                 isDeparting ? 'is-hidden' : ''
             ].filter(Boolean).join(' ');
             exitPill.className = cls;
@@ -846,13 +864,7 @@ class TrainPidsUI {
             `;
         }
 
-        const topRight = document.getElementById('arrival-top-right');
-        if (topRight) {
-            const platText = state.plat ? `${state.plat}號月台 · Plat ${state.plat}` : '';
-            topRight.textContent = [platText, `${etaInfo.zh}`].filter(Boolean).join(' · ');
-        }
-
-        // Center hero: pure clean `金鐘 ○ Admiralty` / `九龍塘 ○ Kowloon Tong` / `落馬洲 ○ Lok Ma Chau`
+        // Center hero: pure clean `九龍塘 ○ Kowloon Tong` / `落馬洲 ○ Lok Ma Chau`
         const heroZh = document.getElementById('arrival-hero-zh');
         const heroCircle = document.getElementById('arrival-hero-circle');
         const heroEn = document.getElementById('arrival-hero-en');
@@ -861,15 +873,13 @@ class TrainPidsUI {
         if (heroEn) heroEn.textContent = nextName.en;
         if (heroCircle) {
             heroCircle.className = 'arrival-hero-circle';
-            if (isDeparting) {
-                heroCircle.classList.add('filled-yellow');
-            } else if (state.phase === JourneyPhase.ARRIVING || state.phase === JourneyPhase.CRUISING) {
+            if (state.phase === JourneyPhase.ARRIVING || state.phase === JourneyPhase.CRUISING) {
                 heroCircle.classList.add('flashing');
             }
-            // DOCKED => crisp white hollow circle `○`!
+            // DOCKED & DEPARTING => crisp white hollow circle `○` (matches kot_arrival.png 00:00:08 - 00:00:17!)
         }
 
-        // Bottom strip slot (Mind the Gap <-> Interchange Prompt <-> Stand back from train doors)
+        // Lower 30% YELLOW (#ffd000) bottom strip
         const strip = document.getElementById('arrival-yellow-strip');
         if (strip) {
             if (isDeparting) {
@@ -884,7 +894,7 @@ class TrainPidsUI {
                 return;
             }
 
-            // Build bottom-strip rotation: Mind the Gap + each connecting interchange line (if any)
+            // Build yellow-strip rotation: Mind the Gap + each connecting interchange line (if any)
             const interchanges = getInterchanges(state.route, nextStation?.initials);
             const bottomSlides = [{ type: 'gap' }];
 
@@ -904,23 +914,20 @@ class TrainPidsUI {
                 }
             }
 
-            // Rotate every 4.5s in the bottom strip slot
+            // Rotate every 4.5s on the yellow bottom strip
             const activeSlide = bottomSlides[Math.floor(Date.now() / 4500) % bottomSlides.length];
 
             if (activeSlide.type === 'interchange') {
                 let etasHtml = '';
                 if (!activeSlide.isLRT && activeSlide.trains.length > 0) {
+                    const t0 = activeSlide.trains[0];
+                    const dName = splitBilingual(t0.destStation?.name || t0.dest);
                     etasHtml = `
                         <div class="arrival-ic-bar-etas">
-                            ${activeSlide.trains.slice(0, 2).map((t) => {
-                                const dName = splitBilingual(t.destStation?.name || t.dest);
-                                return `
-                                    <span class="arrival-ic-bar-eta-pill">
-                                        <span>往${escapeHtml(dName.zh)}</span>
-                                        <span class="arrival-ic-bar-eta-time">${escapeHtml(formatInterchangeEta(t))}</span>
-                                    </span>
-                                `;
-                            }).join('')}
+                            <span class="arrival-ic-bar-eta-pill">
+                                <span>往${escapeHtml(dName.zh)}</span>
+                                <span class="arrival-ic-bar-eta-time">${escapeHtml(formatInterchangeEta(t0))}</span>
+                            </span>
                         </div>
                     `;
                 }
@@ -931,10 +938,10 @@ class TrainPidsUI {
                         <span class="ticker-ic-symbol" style="--ic-color:${activeSlide.color}">
                             <span class="ticker-ic-pill-w"></span>
                             <span class="ticker-ic-bar"></span>
-                            <span class="ticker-ic-pill-y"></span>
+                            <span class="ticker-ic-circle"></span>
                         </span>
                         <div class="arrival-ic-bar-name">
-                            <span class="arrival-ic-bar-zh">${escapeHtml(activeSlide.zh)}</span>
+                            <span class="arrival-ic-bar-zh">轉乘 ${escapeHtml(activeSlide.zh)}</span>
                             <span class="arrival-ic-bar-en">${escapeHtml(activeSlide.en)}</span>
                         </div>
                         ${etasHtml}
@@ -1081,6 +1088,8 @@ class TrainPidsUI {
                 note.textContent = SETTINGS.mode === 'SIM' && state.paxIsSimulated
                     ? '模擬載客量數據 · Simulated car loading'
                     : '實時載客量 · mtr-paxload-proxy.oliviar.workers.dev';
+            } else if (state.apiSource === 'data.gov.hk') {
+                note.textContent = '目前使用 data.gov.hk 後備源（未含載客量，請於 Worker CORS 白名單加入目前網域）';
             } else {
                 note.textContent = '此路綫或班次暫未提供實時載客量資料 · Car loading unavailable';
             }

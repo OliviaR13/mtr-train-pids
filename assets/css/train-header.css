@@ -160,6 +160,39 @@
     flex-shrink: 0;
 }
 
+.header-eta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    font-family: var(--font-pids);
+    font-size: clamp(0.72rem, 1.4vmin, 0.94rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.header-eta-plat {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--route-color);
+    color: #ffffff;
+    font-family: var(--font-en);
+    font-size: 0.85em;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.header-eta-plat.dark-text {
+    color: #11161d;
+}
+
 .car-badge {
     display: inline-flex;
     align-items: center;

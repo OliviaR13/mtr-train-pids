@@ -18,13 +18,13 @@ html, body {
 }
 
 :root {
-    --rtrain-bg: #e7ebef;
-    --rtrain-bg-light: #eef1f4;
+    --rtrain-bg: #e5e5e5;
+    --rtrain-bg-light: #ededed;
     --rtrain-yellow: #ffd000;
-    --rtrain-green: #2fb32a;
+    --rtrain-green: #1ba81a;
     --rtrain-navy-bar: #07233a;
-    --rtrain-ink: #11161d;
-    --rtrain-muted: #98a2ad;
+    --rtrain-ink: #0f1419;
+    --rtrain-muted: #939ca6;
 }
 
 #train-pids-app {
@@ -37,7 +37,7 @@ html, body {
     background: var(--rtrain-bg);
 }
 
-/* Authentic 3.5:1 Overhead Door-Bar Cabin Bezel Mode (exact 640x182 aspect ratio from R-Train video!) */
+/* Authentic 3.516:1 Overhead Door-Bar Cabin Bezel Mode (exact 640x182 aspect ratio from R-Train video!) */
 #train-pids-app.cabin-bezel {
     background: radial-gradient(ellipse at 50% 0%, #e4e7ec 0%, #c9cfd7 55%, #b1b9c3 100%);
 }
@@ -77,7 +77,7 @@ html, body {
     min-height: 0;
     width: 100%;
     overflow: hidden;
-    background: linear-gradient(180deg, #eaeef2 0%, #e4e8ec 100%);
+    background: var(--rtrain-bg);
 }
 
 .pids-view {
@@ -87,7 +87,7 @@ html, body {
     flex-direction: column;
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.28s ease, visibility 0.28s ease;
+    transition: opacity 0.24s ease, visibility 0.24s ease;
     pointer-events: none;
     z-index: 2;
 }
@@ -100,9 +100,11 @@ html, body {
 }
 
 /* =====================================================================
-   SHARED TOP-LEFT EXIT SIDE PILL (EXACT R-TRAIN VIDEO COLOR CODING!)
-   - Exit THIS side     => GREEN (#2fb32a) with white text
-   - Exit OPPOSITE side => YELLOW (#ffd000) with black text
+   SHARED TOP-LEFT EXIT SIDE PILL (EXACT R-TRAIN VIDEO PIXEL SPEC)
+   - Exit THIS side     => GREEN (#1ba81a) with white text: 請在這邊落車
+   - Exit OPPOSITE side => YELLOW (#ffd000) with black text: 請往另一邊落車
+   - Docked (doors open)=> Plain black text on #e5e5e5 (no pill capsule)
+   - Closing doors      => Hidden
    ===================================================================== */
 .exit-side-pill {
     display: inline-flex;
@@ -110,12 +112,12 @@ html, body {
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: clamp(5px, 0.95vh, 11px) clamp(16px, 2.2vw, 34px);
+    padding: clamp(4px, 0.85vh, 10px) clamp(18px, 2.5vw, 38px);
+    min-width: clamp(148px, 21.5%, 310px);
     border-radius: 999px;
-    line-height: 1.15;
+    line-height: 1.14;
     flex-shrink: 0;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-    transition: background-color 0.25s ease, color 0.25s ease, opacity 0.25s ease;
+    transition: background-color 0.22s ease, color 0.22s ease, opacity 0.22s ease;
 }
 
 .exit-side-pill.this-side {
@@ -125,7 +127,7 @@ html, body {
 
 .exit-side-pill.opposite-side {
     background: var(--rtrain-yellow);
-    color: #11161d;
+    color: var(--rtrain-ink);
 }
 
 .exit-side-pill.is-hidden {
@@ -135,42 +137,61 @@ html, body {
 
 .exit-pill-zh {
     font-family: var(--font-zh);
-    font-size: clamp(0.88rem, 2.35vmin, 1.7rem);
+    font-size: clamp(0.86rem, 2.25vmin, 1.65rem);
     font-weight: 800;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     white-space: nowrap;
 }
 
 .exit-pill-en {
     font-family: var(--font-en);
-    font-size: clamp(0.62rem, 1.25vmin, 0.94rem);
+    font-size: clamp(0.58rem, 1.18vmin, 0.88rem);
     font-weight: 700;
     white-space: nowrap;
 }
 
+.exit-side-pill.plain-docked {
+    background: transparent;
+    color: var(--rtrain-ink);
+    min-width: auto;
+    padding: clamp(2px, 0.4vh, 6px) clamp(6px, 0.8vw, 12px);
+    align-items: center;
+    text-align: center;
+}
+
+.exit-side-pill.plain-docked .exit-pill-zh {
+    font-size: clamp(0.82rem, 1.95vmin, 1.38rem);
+}
+
+.exit-side-pill.plain-docked .exit-pill-en {
+    font-size: clamp(0.56rem, 1.05vmin, 0.8rem);
+}
+
 /* =====================================================================
    VIEW 1: AUTHENTIC R-TRAIN / Q-TRAIN DYNAMIC ROUTE MAP (DRM)
-   Faithful to uploaded video:
-   - Top-left: Green / Yellow exit-side capsule
-   - Top-right: Route color bar + Line name (hidden in 5-station Zoom mode)
-   - Center: Precision vector SVG route map (Full-line w/ Y-fork & Racecourse loop, OR 5-station Zoomed Departure view!)
-   - Bottom: Sleek Dark Navy Info Strip (#07233a) cycling Interchange / Mind-the-Gap / Branch / Terminus notices + Live ETA!
+   Pixel-accurate to native 640x182 frames:
+   - Pure flat #e5e5e5 canvas
+   - During CRUISING: ZERO bottom bar!
+   - During ARRIVING (interchange / branch / terminus): clean #07233a bar at bottom 16.5%
    ===================================================================== */
 #view-drm {
+    position: absolute;
+    inset: 0;
     padding: 0;
-    justify-content: space-between;
-    background: linear-gradient(180deg, #eaeef2 0%, #e4e8ec 100%);
+    background: var(--rtrain-bg);
 }
 
 .drm-top-row {
+    position: absolute;
+    top: clamp(5px, 2.4%, 12px);
+    left: clamp(6px, 0.9%, 16px);
+    right: clamp(8px, 1.3%, 20px);
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    padding: clamp(8px, 1.6vh, 18px) clamp(12px, 2vw, 28px) 0;
     gap: 12px;
-    flex-shrink: 0;
     z-index: 6;
-    min-height: clamp(36px, 7vh, 66px);
+    pointer-events: none;
 }
 
 .drm-top-row.zoom-clean {
@@ -180,14 +201,14 @@ html, body {
 .drm-topright-line {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: clamp(5px, 0.7vw, 10px);
     padding-top: 2px;
     flex-shrink: 0;
 }
 
 .drm-topright-swatch {
-    width: clamp(22px, 2.8vw, 36px);
-    height: clamp(7px, 1.1vmin, 11px);
+    width: clamp(24px, 3vw, 42px);
+    height: clamp(7px, 1.15vmin, 11px);
     border-radius: 999px;
     background: var(--route-color);
 }
@@ -195,13 +216,13 @@ html, body {
 .drm-topright-text {
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
-    line-height: 1.1;
+    align-items: center;
+    line-height: 1.08;
 }
 
 .drm-topright-zh {
     font-family: var(--font-zh);
-    font-size: clamp(0.88rem, 2.1vmin, 1.42rem);
+    font-size: clamp(0.8rem, 1.95vmin, 1.35rem);
     font-weight: 800;
     color: var(--rtrain-ink);
     white-space: nowrap;
@@ -209,56 +230,55 @@ html, body {
 
 .drm-topright-en {
     font-family: var(--font-en);
-    font-size: clamp(0.6rem, 1.15vmin, 0.85rem);
+    font-size: clamp(0.54rem, 1.05vmin, 0.8rem);
     font-weight: 700;
-    color: #364152;
+    color: var(--rtrain-ink);
     white-space: nowrap;
 }
 
 .drm-svg-stage {
-    flex: 1 1 auto;
-    min-height: 0;
+    position: absolute;
+    inset: 0;
     width: 100%;
+    height: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0 clamp(6px, 1.2vw, 18px);
 }
 
 #drm-svg-canvas {
     width: 100%;
     height: 100%;
     display: block;
-    overflow: visible;
 }
 
 /* SVG Typography & Animations inside DRM */
 .svg-zh {
     font-family: 'DFLiSongHK', 'Noto Serif HK', serif;
     font-weight: 800;
-    fill: #11161d;
+    fill: #0f1419;
 }
 
 .svg-en {
     font-family: 'Myriad Pro', 'Noto Sans', sans-serif;
     font-weight: 700;
-    fill: #242e3a;
+    fill: #1b222c;
 }
 
 .svg-passed {
-    fill: #9aa3ad;
+    fill: #8d96a0;
 }
 
 .svg-ic-zh {
     font-family: 'DFLiSongHK', 'Noto Serif HK', serif;
     font-weight: 800;
-    fill: #11161d;
+    fill: #0f1419;
 }
 
 .svg-ic-en {
     font-family: 'Myriad Pro', 'Noto Sans', sans-serif;
     font-weight: 700;
-    fill: #2c3746;
+    fill: #1b222c;
 }
 
 @keyframes svg-dot-flash {
@@ -267,11 +287,11 @@ html, body {
 }
 
 .svg-next-flash {
-    animation: svg-dot-flash 1.1s linear infinite;
+    animation: svg-dot-flash 1.05s linear infinite;
 }
 
 @keyframes svg-arrow-pulse {
-    0%, 100% { opacity: 0.45; transform: translateX(-3px); }
+    0%, 100% { opacity: 0.55; transform: translateX(-3px); }
     50% { opacity: 1; transform: translateX(3px); }
 }
 
@@ -281,66 +301,38 @@ html, body {
     transform-origin: center;
 }
 
-/* Authentic Dark Navy Bottom Ticker Bar (#07233a) from the uploaded R-Train video! */
+/* Authentic Dark Navy Bottom Bar (#07233a) — ONLY shown on DRM when approaching interchange / branch / terminus */
 .drm-navy-ticker {
-    flex: 0 0 auto;
-    min-height: clamp(36px, 14.5%, 64px);
-    width: 100%;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 16.5%;
+    min-height: 30px;
     background: var(--rtrain-navy-bar);
     color: #ffffff;
-    padding: clamp(5px, 0.9vh, 10px) clamp(14px, 2.4vw, 34px);
+    padding: 0 clamp(14px, 2.4vw, 34px);
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    transition: opacity 0.25s ease;
+    justify-content: center;
+    z-index: 7;
 }
 
 .drm-navy-ticker.is-hidden {
     display: none;
 }
 
-.ticker-left-eta {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-family: var(--font-en);
-    font-size: clamp(0.74rem, 1.55vmin, 1.08rem);
-    font-weight: 800;
-    color: #cbd5e1;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-.ticker-plat-dot {
-    width: clamp(20px, 2.6vmin, 28px);
-    height: clamp(20px, 2.6vmin, 28px);
-    border-radius: 50%;
-    background: var(--route-color);
-    color: #ffffff;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.92em;
-    font-weight: 800;
-}
-
-.ticker-plat-dot.dark-text {
-    color: #11161d;
-}
-
 .ticker-center-msg {
-    flex: 1 1 auto;
-    min-width: 0;
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: clamp(10px, 1.4vw, 20px);
     text-align: center;
     overflow: hidden;
 }
 
-/* Iconic MTR Interchange Line Symbol inside the Dark Navy Bar ([white pill]—color—[yellow pill]) */
+/* Iconic MTR Interchange Symbol: [tall white vertical capsule]—(colored line bar)—[flashing yellow/white circle] */
 .ticker-ic-symbol {
     display: inline-flex;
     align-items: center;
@@ -348,35 +340,39 @@ html, body {
 }
 
 .ticker-ic-pill-w {
-    width: clamp(8px, 1.1vmin, 13px);
-    height: clamp(18px, 2.8vmin, 28px);
+    width: clamp(9px, 1.35vmin, 15px);
+    height: clamp(20px, 3.6vmin, 36px);
     border-radius: 999px;
     background: #ffffff;
-    border: 2px solid #0b1929;
+    border: 2.2px solid #2b3440;
+    z-index: 2;
 }
 
 .ticker-ic-bar {
-    width: clamp(22px, 3.2vw, 44px);
-    height: clamp(7px, 1.1vmin, 11px);
+    width: clamp(24px, 3.6vw, 48px);
+    height: clamp(8px, 1.35vmin, 14px);
     background: var(--ic-color, #923011);
-    margin: 0 -2px;
+    margin: 0 -3px;
+    z-index: 1;
 }
 
-.ticker-ic-pill-y {
-    width: clamp(8px, 1.1vmin, 13px);
-    height: clamp(18px, 2.8vmin, 28px);
-    border-radius: 999px;
+.ticker-ic-circle {
+    width: clamp(17px, 2.8vmin, 30px);
+    height: clamp(17px, 2.8vmin, 30px);
+    border-radius: 50%;
     background: var(--rtrain-yellow);
-    border: 2px solid #0b1929;
+    border: 2.2px solid #2b3440;
+    z-index: 2;
+    animation: hero-circle-flash 1.05s linear infinite;
 }
 
 .ticker-main-text {
     font-family: var(--font-zh);
-    font-size: clamp(0.95rem, 2.65vmin, 1.85rem);
+    font-size: clamp(0.95rem, 2.75vmin, 1.9rem);
     font-weight: 700;
     color: #ffffff;
-    letter-spacing: 0.03em;
-    line-height: 1.2;
+    letter-spacing: 0.04em;
+    line-height: 1.15;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -392,119 +388,75 @@ html, body {
     flex-direction: column;
     align-items: center;
     white-space: normal;
-    font-size: clamp(0.68rem, 1.45vmin, 1.02rem);
-    line-height: 1.25;
+    font-size: clamp(0.66rem, 1.45vmin, 1.02rem);
+    line-height: 1.24;
 }
-
-.ticker-live-ic-eta {
-    padding: 2px 9px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.14);
-    font-family: var(--font-en);
-    font-size: clamp(0.72rem, 1.4vmin, 0.96rem);
-    font-weight: 700;
-    color: #fde047;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-.ticker-right-pax {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    cursor: pointer;
-    flex-shrink: 0;
-}
-
-.mini-pax-cell {
-    width: clamp(15px, 1.8vw, 24px);
-    height: clamp(14px, 2vmin, 20px);
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.22);
-    color: #ffffff;
-    font-family: var(--font-en);
-    font-size: clamp(0.58rem, 1vmin, 0.74rem);
-    font-weight: 800;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.mini-pax-cell.is-head { border-top-left-radius: 8px; }
-.mini-pax-cell.load-L { background: #16a34a; }
-.mini-pax-cell.load-M { background: #f59e0b; color: #1c1917; }
-.mini-pax-cell.load-H { background: #dc2626; }
-.mini-pax-cell.is-first-class { box-shadow: inset 0 0 0 1.5px #fde047; }
-.mini-pax-cell.is-current { outline: 2px solid #ffffff; outline-offset: 1px; }
 
 /* =====================================================================
    VIEW 2: AUTHENTIC R-TRAIN STATION ARRIVAL & MIND-THE-GAP / DOOR-CLOSING
-   PIXEL-FAITHFUL TO BOTH USER'S PHOTO `photo-1.jpg` AND THE UPLOADED VIDEO!!
+   PIXEL-FAITHFUL TO BOTH USER'S PHOTO `photo-1.jpg` AND THE UPLOADED VIDEO:
+   - Upper 70%: pure #e5e5e5 + top-left exit pill + giant `站名 ○ Station Name`
+   - Lower 30%: ALWAYS YELLOW (#ffd000) with crisp black ink
+     - Non-interchange: [Mind-Gap Icon] 請小心月台空隙 Please mind the gap [Mind-Gap Icon]
+     - Interchange: rotates cleanly ON THE YELLOW STRIP between Mind-the-Gap and Interchange prompt!
+     - Doors closing: 請勿靠近車門 Please stand back from the train doors (solid yellow, no icons)
    ===================================================================== */
 #view-arrival {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     padding: 0;
-    background: linear-gradient(180deg, #eaeef2 0%, #e4e8ec 100%);
+    background: var(--rtrain-bg);
 }
 
 .arrival-top-row {
     position: absolute;
-    top: clamp(8px, 1.6vh, 18px);
-    left: clamp(12px, 2vw, 28px);
-    right: clamp(12px, 2vw, 28px);
+    top: clamp(5px, 2.4%, 12px);
+    left: clamp(6px, 0.9%, 16px);
+    right: clamp(8px, 1.3%, 20px);
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    align-items: flex-start;
+    justify-content: flex-start;
     z-index: 4;
-}
-
-.arrival-top-eta {
-    font-family: var(--font-en);
-    font-size: clamp(0.75rem, 1.55vmin, 1.1rem);
-    font-weight: 700;
-    color: #364152;
-    background: rgba(255, 255, 255, 0.65);
-    padding: 4px 12px;
-    border-radius: 999px;
+    pointer-events: none;
 }
 
 .arrival-upper-stage {
-    flex: 1 1 68%;
+    flex: 1 1 70%;
     min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: clamp(28px, 5.5vh, 54px) clamp(20px, 4vw, 60px) clamp(8px, 1.6vh, 18px);
-    gap: clamp(8px, 1.6vh, 18px);
+    padding: clamp(22px, 5vh, 46px) clamp(18px, 3.6vw, 56px) clamp(4px, 1vh, 12px);
 }
 
-/* Iconic single-line hero: `金鐘 ○ Admiralty` / `會展 ○ Exhibition Centre` / `落馬洲 ○ Lok Ma Chau` */
+/* Iconic single-line hero: `九龍塘 ○ Kowloon Tong` / `落馬洲 ○ Lok Ma Chau` */
 .arrival-station-hero {
     display: flex;
     align-items: center;
     justify-content: center;
-    flex-wrap: wrap;
-    gap: clamp(12px, 2.2vw, 30px);
+    flex-wrap: nowrap;
+    gap: clamp(10px, 1.8vw, 26px);
     text-align: center;
+    max-width: 100%;
 }
 
 .arrival-hero-zh {
     font-family: var(--font-zh);
-    font-size: clamp(2.6rem, 9.6vmin, 7rem);
+    font-size: clamp(2.6rem, 10.6vmin, 7.6rem);
     font-weight: 800;
     color: var(--rtrain-ink);
-    line-height: 1.04;
+    line-height: 1.02;
     letter-spacing: 0.04em;
+    white-space: nowrap;
 }
 
 .arrival-hero-circle {
-    width: clamp(38px, 7vmin, 76px);
-    height: clamp(38px, 7vmin, 76px);
+    width: clamp(38px, 7.6vmin, 82px);
+    height: clamp(38px, 7.6vmin, 82px);
     border-radius: 50%;
-    border: clamp(4px, 0.65vmin, 7px) solid var(--rtrain-ink);
+    border: clamp(4px, 0.7vmin, 7.5px) solid #000000;
     background: #ffffff;
     flex-shrink: 0;
 }
@@ -514,7 +466,7 @@ html, body {
 }
 
 .arrival-hero-circle.flashing {
-    animation: hero-circle-flash 1.1s linear infinite;
+    animation: hero-circle-flash 1.05s linear infinite;
 }
 
 @keyframes hero-circle-flash {
@@ -524,113 +476,122 @@ html, body {
 
 .arrival-hero-en {
     font-family: var(--font-en);
-    font-size: clamp(1.9rem, 6.4vmin, 4.7rem);
+    font-size: clamp(1.85rem, 6.6vmin, 4.9rem);
     font-weight: 700;
     color: var(--rtrain-ink);
-    line-height: 1.06;
+    line-height: 1.04;
     letter-spacing: -0.01em;
+    white-space: nowrap;
 }
 
-.exit-side-pill.plain-docked {
-    background: transparent;
-    color: var(--rtrain-ink);
-    box-shadow: none;
-    padding: clamp(2px, 0.4vh, 6px) 4px;
-    align-items: flex-start;
-    text-align: left;
-}
-
-.exit-side-pill.plain-docked .exit-pill-zh {
-    font-size: clamp(0.8rem, 1.8vmin, 1.28rem);
-}
-
-.exit-side-pill.plain-docked .exit-pill-en {
-    font-size: clamp(0.58rem, 1.05vmin, 0.82rem);
-    opacity: 0.88;
-}
-
-/* Authentic Yellow Bottom Strip (#ffd000) — cycles with Dark Navy Interchange Strip at interchange stations! */
+/* Authentic Yellow Bottom Strip (#ffd000) — ALWAYS yellow background with black ink! */
 .arrival-yellow-strip {
-    flex: 0 0 clamp(58px, 28%, 152px);
+    flex: 0 0 30%;
+    min-height: clamp(54px, 29%, 158px);
     width: 100%;
     background: var(--rtrain-yellow);
-    padding: clamp(6px, 1.2vh, 14px) clamp(18px, 3.6vw, 52px);
+    color: var(--rtrain-ink);
+    padding: clamp(4px, 0.9vh, 10px) clamp(24px, 6.5vw, 96px);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: clamp(12px, 2.2vw, 32px);
-    transition: background-color 0.25s ease;
+    gap: clamp(10px, 2vw, 28px);
 }
 
 .arrival-yellow-strip.no-icons {
     justify-content: center;
+    padding: clamp(4px, 0.9vh, 10px) clamp(14px, 2.5vw, 36px);
 }
 
+/* Interchange prompt rendered directly ON THE YELLOW (#ffd000) BOTTOM STRIP */
 .arrival-yellow-strip.is-interchange {
-    background: var(--rtrain-navy-bar);
-    color: #ffffff;
+    background: var(--rtrain-yellow);
+    color: var(--rtrain-ink);
     justify-content: center;
-    gap: clamp(14px, 2vw, 28px);
+    padding: clamp(4px, 0.9vh, 10px) clamp(18px, 3vw, 48px);
 }
 
 .arrival-ic-bar-main {
     display: flex;
     align-items: center;
     justify-content: center;
-    flex-wrap: wrap;
-    gap: clamp(12px, 1.8vw, 24px);
+    flex-wrap: nowrap;
+    gap: clamp(10px, 1.6vw, 22px);
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.arrival-ic-bar-main .ticker-ic-pill-w {
+    width: clamp(11px, 1.7vmin, 18px);
+    height: clamp(26px, 4.8vmin, 46px);
+    border: 2.5px solid #0f1419;
+}
+
+.arrival-ic-bar-main .ticker-ic-bar {
+    width: clamp(28px, 4.2vw, 56px);
+    height: clamp(10px, 1.8vmin, 17px);
+}
+
+.arrival-ic-bar-main .ticker-ic-circle {
+    width: clamp(22px, 3.8vmin, 38px);
+    height: clamp(22px, 3.8vmin, 38px);
+    border: 2.5px solid #0f1419;
 }
 
 .arrival-ic-bar-name {
     display: inline-flex;
     align-items: baseline;
-    gap: clamp(8px, 1.2vw, 16px);
+    gap: clamp(8px, 1.3vw, 18px);
+    min-width: 0;
 }
 
 .arrival-ic-bar-zh {
     font-family: var(--font-zh);
-    font-size: clamp(1.3rem, 4.4vmin, 3.1rem);
+    font-size: clamp(1.25rem, 4.5vmin, 3.25rem);
     font-weight: 800;
-    color: #ffffff;
+    color: var(--rtrain-ink);
     letter-spacing: 0.03em;
+    white-space: nowrap;
 }
 
 .arrival-ic-bar-en {
     font-family: var(--font-en);
-    font-size: clamp(1rem, 3vmin, 2.15rem);
+    font-size: clamp(0.95rem, 3.1vmin, 2.25rem);
     font-weight: 700;
-    color: #e2e8f0;
+    color: var(--rtrain-ink);
+    white-space: nowrap;
 }
 
 .arrival-ic-bar-etas {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
+    gap: 8px;
+    flex-shrink: 0;
 }
 
 .arrival-ic-bar-eta-pill {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 12px;
+    padding: 3px 11px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.14);
-    font-size: clamp(0.84rem, 1.85vmin, 1.28rem);
+    background: rgba(15, 20, 25, 0.12);
+    border: 1.5px solid rgba(15, 20, 25, 0.22);
+    font-size: clamp(0.76rem, 1.7vmin, 1.18rem);
     font-weight: 700;
-    color: #ffffff;
+    color: var(--rtrain-ink);
     white-space: nowrap;
 }
 
 .arrival-ic-bar-eta-time {
     font-family: var(--font-en);
     font-weight: 800;
-    color: #fde047;
+    color: #07233a;
 }
 
 .gap-icon-svg {
-    width: clamp(42px, 8.6vmin, 92px);
-    height: clamp(42px, 8.6vmin, 92px);
+    width: clamp(40px, 8.8vmin, 96px);
+    height: clamp(40px, 8.8vmin, 96px);
     flex-shrink: 0;
 }
 
@@ -638,26 +599,29 @@ html, body {
     display: flex;
     align-items: baseline;
     justify-content: center;
-    flex-wrap: wrap;
-    gap: clamp(12px, 2vw, 26px);
+    flex-wrap: nowrap;
+    gap: clamp(10px, 1.8vw, 24px);
     text-align: center;
     color: var(--rtrain-ink);
     flex: 1 1 auto;
+    min-width: 0;
 }
 
 .arrival-strip-zh {
     font-family: var(--font-zh);
-    font-size: clamp(1.3rem, 4.6vmin, 3.35rem);
+    font-size: clamp(1.25rem, 4.7vmin, 3.45rem);
     font-weight: 800;
     letter-spacing: 0.03em;
-    line-height: 1.1;
+    line-height: 1.08;
+    white-space: nowrap;
 }
 
 .arrival-strip-en {
     font-family: var(--font-en);
-    font-size: clamp(1.02rem, 3.4vmin, 2.5rem);
+    font-size: clamp(0.98rem, 3.45vmin, 2.55rem);
     font-weight: 700;
-    line-height: 1.1;
+    line-height: 1.08;
+    white-space: nowrap;
 }
 
 /* =====================================================================

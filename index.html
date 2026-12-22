@@ -61,7 +61,7 @@
                 <!-- Live Preview matching MTR R-Train / Q-Train Overhead Door LCD -->
                 <div class="intro-train-preview" aria-hidden="true">
                     <div class="preview-upper">
-                        <span class="preview-hint">請由此門落車 Please exit this side</span>
+                        <span class="preview-hint">請在這邊落車 Please exit this side</span>
                         <div class="preview-station-line">
                             <span class="preview-zh">{{ previewStationZh }}</span>
                             <span class="preview-ring"></span>
@@ -305,6 +305,7 @@
             </div>
 
             <div class="header-right">
+                <div id="hdr-next-eta" class="header-eta-pill" style="display:none"></div>
                 <div id="hdr-car-badge" class="car-badge">
                     <span id="hdr-car-num" class="car-badge-num">4</span>
                     <span id="hdr-car-label" class="car-badge-label">頭等 First Class</span>
@@ -327,7 +328,7 @@
                 <section id="view-drm" class="pids-view active" aria-label="Dynamic Route Map">
                     <div id="drm-top-row" class="drm-top-row">
                         <div id="drm-door-capsule" class="exit-side-pill this-side">
-                            <span class="exit-pill-zh">請由此門落車</span>
+                            <span class="exit-pill-zh">請在這邊落車</span>
                             <span class="exit-pill-en">Please exit this side</span>
                         </div>
                         <div class="drm-topright-line">
@@ -340,14 +341,12 @@
                     </div>
 
                     <div class="drm-svg-stage">
-                        <svg id="drm-svg-canvas" viewBox="0 0 1280 260" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Dynamic Route Map"></svg>
+                        <svg id="drm-svg-canvas" viewBox="0 0 1280 364" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Dynamic Route Map"></svg>
                     </div>
 
-                    <!-- Authentic Dark Navy Bottom Info Bar (#07233a) cycling Interchange / Mind-the-Gap / Branch / Terminus notices -->
-                    <div id="drm-navy-ticker" class="drm-navy-ticker">
-                        <div id="ticker-left-eta" class="ticker-left-eta"></div>
+                    <!-- Authentic Dark Navy Bottom Info Bar (#07233a): hidden during cruising, shown only when approaching interchange / branch / terminus -->
+                    <div id="drm-navy-ticker" class="drm-navy-ticker is-hidden">
                         <div id="ticker-center-msg" class="ticker-center-msg"></div>
-                        <div id="drm-mini-pax" class="ticker-right-pax" data-dock-action="view" data-dock-value="PAX_LOAD" title="点击查看详细车厢载客量"></div>
                     </div>
                 </section>
 
@@ -355,10 +354,9 @@
                 <section id="view-arrival" class="pids-view" aria-label="Station Arrival Display">
                     <div class="arrival-top-row">
                         <div id="arrival-exit-pill" class="exit-side-pill this-side">
-                            <span class="exit-pill-zh">請由此門落車</span>
+                            <span class="exit-pill-zh">請在這邊落車</span>
                             <span class="exit-pill-en">Please exit this side</span>
                         </div>
-                        <span id="arrival-top-right" class="arrival-top-eta"></span>
                     </div>
 
                     <div class="arrival-upper-stage">
