@@ -390,33 +390,35 @@ export const STATION_INTERCHANGES = {
         { line: 'EAL', sta: 'TAW' },
         { line: 'TML', sta: 'TAW' }
     ],
-    TUM: [{ line: 'TML', sta: 'TUM' }, { line: 'LRT', sta: '295', isLRT: true }],
-    SIH: [{ line: 'TML', sta: 'SIH' }, { line: 'LRT', sta: '100', isLRT: true }],
-    TIS: [{ line: 'TML', sta: 'TIS' }, { line: 'LRT', sta: '430', isLRT: true }],
-    YUL: [{ line: 'TML', sta: 'YUL' }, { line: 'LRT', sta: '600', isLRT: true }]
+    TUM: [{ line: 'TML', sta: 'TUM' }, { line: 'LRT', sta: '295', isLRT: true, lrtRoutes: ['505', '507', '751'] }],
+    SIH: [{ line: 'TML', sta: 'SIH' }, { line: 'LRT', sta: '100', isLRT: true, lrtRoutes: ['505', '610', '614', '614P', '615', '615P', '751'] }],
+    TIS: [{ line: 'TML', sta: 'TIS' }, { line: 'LRT', sta: '430', isLRT: true, lrtRoutes: ['705', '706', '751', '751P'] }],
+    YUL: [{ line: 'TML', sta: 'YUL' }, { line: 'LRT', sta: '600', isLRT: true, lrtRoutes: ['610', '614', '615', '761P'] }]
 };
 
 /*
- * Authentic HK MTR door opening side lookup.
- * Convention: Hong Kong trains run on the left-hand track; island platforms open on RIGHT,
- * side platforms open on LEFT. Exceptions (cross-platform interchanges, stacked/side platforms)
- * are explicitly listed per line & direction.
+ * Authentic HK MTR door opening side lookup (verified against Wikipedia platform layouts,
+ * hkrail.fandom.com/wiki/報站系統 & 側式月台/側式疊式月台, and real R-Train LCD footage).
+ * Default fallback is 'RIGHT' (standard left-hand-running island platform).
+ * Note: TML ex-Ma On Shan Line section (WKS -> SUW) uses RIGHT-hand running, switching at TKW
+ * to LEFT-hand running (HOM -> TUM), so island platforms in WKS..SUW open LEFT and side platforms open RIGHT.
  */
 const DOOR_SIDE_OVERRIDES = {
     KTL: {
         WHA: { UP: 'LEFT', DOWN: 'LEFT' },
+        YMT: { UP: 'LEFT', DOWN: 'LEFT' },
         MOK: { UP: 'LEFT', DOWN: 'RIGHT' },
-        PRE: { UP: 'RIGHT', DOWN: 'LEFT' },
-        YAT: { UP: 'LEFT', DOWN: 'RIGHT' },
-        TIK: { UP: 'LEFT', DOWN: 'RIGHT' },
+        PRE: { UP: 'LEFT', DOWN: 'RIGHT' },
+        YAT: { UP: 'RIGHT', DOWN: 'LEFT' },
+        TIK: { UP: 'LEFT', DOWN: 'LEFT' },
         KOB: { UP: 'RIGHT', DOWN: 'RIGHT' },
         KWT: { UP: 'RIGHT', DOWN: 'RIGHT' }
     },
     TWL: {
         CEN: { UP: 'RIGHT', DOWN: 'RIGHT' },
-        ADM: { UP: 'LEFT', DOWN: 'RIGHT' },
+        ADM: { UP: 'RIGHT', DOWN: 'LEFT' },
         MOK: { UP: 'RIGHT', DOWN: 'LEFT' },
-        PRE: { UP: 'LEFT', DOWN: 'RIGHT' },
+        PRE: { UP: 'RIGHT', DOWN: 'LEFT' },
         LAK: { UP: 'LEFT', DOWN: 'RIGHT' },
         KWF: { UP: 'LEFT', DOWN: 'LEFT' },
         KWH: { UP: 'LEFT', DOWN: 'LEFT' },
@@ -424,21 +426,24 @@ const DOOR_SIDE_OVERRIDES = {
     },
     ISL: {
         KET: { UP: 'LEFT', DOWN: 'LEFT' },
-        ADM: { UP: 'RIGHT', DOWN: 'LEFT' },
-        WAC: { UP: 'LEFT', DOWN: 'RIGHT' },
+        SHW: { UP: 'LEFT', DOWN: 'LEFT' },
+        CEN: { UP: 'LEFT', DOWN: 'RIGHT' },
+        ADM: { UP: 'LEFT', DOWN: 'RIGHT' },
+        WAC: { UP: 'RIGHT', DOWN: 'LEFT' },
         CAB: { UP: 'LEFT', DOWN: 'RIGHT' },
-        TIH: { UP: 'LEFT', DOWN: 'RIGHT' },
-        FOH: { UP: 'LEFT', DOWN: 'RIGHT' },
-        NOP: { UP: 'LEFT', DOWN: 'RIGHT' },
-        QUB: { UP: 'LEFT', DOWN: 'RIGHT' },
+        TIH: { UP: 'LEFT', DOWN: 'LEFT' },
+        FOH: { UP: 'RIGHT', DOWN: 'RIGHT' },
+        NOP: { UP: 'RIGHT', DOWN: 'LEFT' },
+        QUB: { UP: 'RIGHT', DOWN: 'RIGHT' },
         SWH: { UP: 'LEFT', DOWN: 'RIGHT' },
         HFC: { UP: 'LEFT', DOWN: 'LEFT' }
     },
     TKL: {
         NOP: { UP: 'RIGHT', DOWN: 'RIGHT' },
         QUB: { UP: 'RIGHT', DOWN: 'RIGHT' },
-        YAT: { UP: 'RIGHT', DOWN: 'LEFT' },
-        TIK: { UP: 'RIGHT', DOWN: 'LEFT' },
+        YAT: { UP: 'LEFT', DOWN: 'RIGHT' },
+        TIK: { UP: 'RIGHT', DOWN: 'RIGHT' },
+        HAH: { UP: 'LEFT', DOWN: 'LEFT' },
         POA: { UP: 'LEFT', DOWN: 'LEFT' },
         LHP: { UP: 'RIGHT', DOWN: 'RIGHT' }
     },
@@ -446,27 +451,28 @@ const DOOR_SIDE_OVERRIDES = {
         HOK: { UP: 'RIGHT', DOWN: 'RIGHT' },
         KOW: { UP: 'RIGHT', DOWN: 'RIGHT' },
         OLY: { UP: 'LEFT', DOWN: 'LEFT' },
-        NAC: { UP: 'LEFT', DOWN: 'RIGHT' },
+        NAC: { UP: 'LEFT', DOWN: 'LEFT' },
         LAK: { UP: 'RIGHT', DOWN: 'LEFT' },
-        TSY: { UP: 'LEFT', DOWN: 'RIGHT' },
+        TSY: { UP: 'RIGHT', DOWN: 'LEFT' },
         SUN: { UP: 'LEFT', DOWN: 'LEFT' }
     },
     AEL: {
         HOK: { UP: 'LEFT', DOWN: 'LEFT' },
         KOW: { UP: 'LEFT', DOWN: 'LEFT' },
-        TSY: { UP: 'LEFT', DOWN: 'LEFT' },
+        TSY: { UP: 'LEFT', DOWN: 'RIGHT' },
         AIR: { UP: 'BOTH', DOWN: 'LEFT' },
         AWE: { UP: 'LEFT', DOWN: 'LEFT' }
     },
     EAL: {
         ADM: { UP: 'RIGHT', DOWN: 'RIGHT' },
-        EXC: { UP: 'LEFT', DOWN: 'RIGHT' },
+        EXC: { UP: 'RIGHT', DOWN: 'LEFT' },
         HUH: { UP: 'RIGHT', DOWN: 'RIGHT' },
-        MKK: { UP: 'LEFT', DOWN: 'RIGHT' },
+        MKK: { UP: 'LEFT', DOWN: 'LEFT' },
         KOT: { UP: 'LEFT', DOWN: 'LEFT' },
         TAW: { UP: 'LEFT', DOWN: 'LEFT' },
-        SHT: { UP: 'RIGHT', DOWN: 'RIGHT' },
+        SHT: { UP: 'LEFT', DOWN: 'LEFT' },
         FOT: { UP: 'RIGHT', DOWN: 'RIGHT' },
+        RAC: { UP: 'RIGHT', DOWN: 'RIGHT' },
         UNI: { UP: 'LEFT', DOWN: 'LEFT' },
         TAP: { UP: 'RIGHT', DOWN: 'RIGHT' },
         TWO: { UP: 'LEFT', DOWN: 'LEFT' },
@@ -476,17 +482,28 @@ const DOOR_SIDE_OVERRIDES = {
         LMC: { UP: 'RIGHT', DOWN: 'RIGHT' }
     },
     TML: {
-        TWW: { UP: 'LEFT', DOWN: 'LEFT' },
-        MEF: { UP: 'RIGHT', DOWN: 'RIGHT' },
-        NAC: { UP: 'LEFT', DOWN: 'LEFT' },
-        HUH: { UP: 'RIGHT', DOWN: 'RIGHT' },
-        HOM: { UP: 'RIGHT', DOWN: 'RIGHT' },
-        TKW: { UP: 'LEFT', DOWN: 'RIGHT' },
-        TAW: { UP: 'LEFT', DOWN: 'LEFT' },
-        HIK: { UP: 'LEFT', DOWN: 'LEFT' },
-        CKT: { UP: 'LEFT', DOWN: 'LEFT' },
+        // Right-hand running section (WKS -> SUW): islands open LEFT, side platforms open RIGHT
+        WKS: { UP: 'LEFT', DOWN: 'LEFT' },
+        MOS: { UP: 'LEFT', DOWN: 'LEFT' },
+        HEO: { UP: 'LEFT', DOWN: 'LEFT' },
+        TSH: { UP: 'LEFT', DOWN: 'LEFT' },
+        SHM: { UP: 'LEFT', DOWN: 'LEFT' },
+        CIO: { UP: 'LEFT', DOWN: 'LEFT' },
         STW: { UP: 'LEFT', DOWN: 'LEFT' },
-        CIO: { UP: 'RIGHT', DOWN: 'RIGHT' }
+        CKT: { UP: 'RIGHT', DOWN: 'RIGHT' },
+        TAW: { UP: 'RIGHT', DOWN: 'RIGHT' },
+        HIK: { UP: 'RIGHT', DOWN: 'RIGHT' },
+        DIH: { UP: 'LEFT', DOWN: 'LEFT' },
+        KAT: { UP: 'LEFT', DOWN: 'LEFT' },
+        SUW: { UP: 'LEFT', DOWN: 'LEFT' },
+        // Running-direction transition at To Kwa Wan (stacked side platforms)
+        TKW: { UP: 'LEFT', DOWN: 'RIGHT' },
+        // Left-hand running section (HOM -> TUM): side platforms open LEFT, islands default RIGHT
+        HOM: { UP: 'RIGHT', DOWN: 'RIGHT' },
+        HUH: { UP: 'RIGHT', DOWN: 'RIGHT' },
+        NAC: { UP: 'LEFT', DOWN: 'LEFT' },
+        MEF: { UP: 'LEFT', DOWN: 'LEFT' },
+        TWW: { UP: 'LEFT', DOWN: 'LEFT' }
     },
     SIL: {
         ADM: { UP: 'RIGHT', DOWN: 'RIGHT' },
@@ -496,7 +513,7 @@ const DOOR_SIDE_OVERRIDES = {
         SOH: { UP: 'RIGHT', DOWN: 'RIGHT' }
     },
     DRL: {
-        SUN: { UP: 'LEFT', DOWN: 'LEFT' },
+        SUN: { UP: 'RIGHT', DOWN: 'LEFT' },
         DIS: { UP: 'LEFT', DOWN: 'LEFT' }
     }
 };
@@ -736,7 +753,7 @@ export const DIRECTIONAL_INTERCHANGE_RULES = {
         },
         DOWN: {
             QUB: { TKL: { targetDir: 'UP', towardsZh: '往寶琳／康城', towardsEn: 'To Po Lam / LOHAS Park', crossPlatform: false } },
-            NOP: { TKL: { targetDir: 'UP', towardsZh: '往寶琳／康城', towardsEn: 'To Po Lam / LOHAS Park', crossPlatform: true } },
+            NOP: { TKL: { suppress: true } },
             ADM: { TWL: { targetDir: 'UP', towardsZh: '往荃灣', towardsEn: 'To Tsuen Wan', crossPlatform: true } },
             CEN: { TWL: { suppress: true } }
         }
@@ -825,30 +842,36 @@ export function getSegmentDurationSec(routeCode, fromCode, toCode) {
 }
 
 /**
- * Returns the ordered station array for a given route, direction, destination, and via-route flag.
+ * Returns the ordered station array for a given route, direction, destination, via-route flag,
+ * and optional boarding/origin station (so EAL DOWN from LMC and TKL DOWN from LHP preserve their branch origin).
  * Automatically slices the line to `destCode` when a real train operates as a short-turn service
  * (e.g. EAL terminating at TAP/SHT/FOT/SHS, KTL terminating at HOM/KOB, TKL terminating at TIK/TKO).
  */
-export function getStationSequence(routeCode, direction = 'UP', destCode = null, viaRoute = '') {
+export function getStationSequence(routeCode, direction = 'UP', destCode = null, viaRoute = '', originCode = null) {
     const route = getRoute(routeCode);
     let seq = [...route.stationsUp];
 
     if (routeCode === 'EAL') {
-        const isRac = typeof viaRoute === 'string' && viaRoute.toUpperCase() === 'RAC';
+        const isRac = (typeof viaRoute === 'string' && viaRoute.toUpperCase() === 'RAC') || originCode === 'RAC';
         if (direction === 'UP') {
             const branchKey = destCode === 'LMC'
                 ? (isRac ? 'LMC_RAC' : 'LMC')
                 : (isRac ? 'LOW_RAC' : 'LOW');
             seq = [...route.branches[branchKey]];
         } else {
-            const branchKey = isRac ? 'LOW_RAC' : 'LOW';
+            const fromLmc = originCode === 'LMC';
+            const branchKey = fromLmc
+                ? (isRac ? 'LMC_RAC' : 'LMC')
+                : (isRac ? 'LOW_RAC' : 'LOW');
             seq = [...route.branches[branchKey]].reverse();
         }
     } else if (routeCode === 'TKL') {
         if (direction === 'UP') {
             seq = destCode === 'LHP' ? [...route.branches.LHP] : [...route.branches.POA];
+        } else if (destCode === 'TIK') {
+            seq = [...route.branches.TIK];
         } else {
-            seq = destCode === 'TIK' ? [...route.branches.TIK] : [...route.branches.POA].reverse();
+            seq = originCode === 'LHP' ? [...route.branches.LHP].reverse() : [...route.branches.POA].reverse();
         }
     } else if (direction === 'DOWN') {
         seq = [...seq].reverse();
@@ -866,20 +889,24 @@ export function getStationSequence(routeCode, direction = 'UP', destCode = null,
 }
 
 /**
- * Returns selectable stations for a given route + direction (excluding origin when picking next station,
- * or all stations on the line for user selection).
+ * Returns selectable stations for a given route + direction.
+ * Includes both branch origins on EAL DOWN (LOW + LMC) and TKL DOWN (POA + LHP) when no specific branch is locked.
  */
 export function getSelectableStations(routeCode, direction = 'UP', branchDest = null) {
     const route = getRoute(routeCode);
     let list;
     if (routeCode === 'EAL') {
-        if (branchDest === 'LMC') {
+        if (direction === 'DOWN' && !branchDest) {
+            list = ['LMC', ...[...route.branches.LOW].reverse()];
+        } else if (branchDest === 'LMC') {
             list = direction === 'DOWN' ? [...route.branches.LMC].reverse() : [...route.branches.LMC];
         } else {
             list = direction === 'DOWN' ? [...route.branches.LOW].reverse() : [...route.branches.LOW];
         }
     } else if (routeCode === 'TKL') {
-        if (branchDest === 'LHP') {
+        if (direction === 'DOWN' && !branchDest) {
+            list = ['LHP', ...[...route.branches.POA].reverse()];
+        } else if (branchDest === 'LHP') {
             list = direction === 'DOWN' ? [...route.branches.LHP].reverse() : [...route.branches.LHP];
         } else {
             list = direction === 'DOWN' ? [...route.branches.POA].reverse() : [...route.branches.POA];

@@ -611,6 +611,35 @@ html, body {
     color: #07233a;
 }
 
+.lrt-route-pills {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: clamp(4px, 0.55vw, 8px);
+    flex-shrink: 0;
+}
+
+.lrt-route-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px clamp(6px, 0.7vw, 10px);
+    border-radius: 6px;
+    background: #d3a809;
+    color: #0f1419;
+    font-family: var(--font-en);
+    font-size: clamp(0.76rem, 1.95vmin, 1.35rem);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+.arrival-yellow-strip .lrt-route-pill {
+    background: #0f1419;
+    color: #ffd000;
+}
+
 .gap-icon-svg {
     width: clamp(40px, 8.8vmin, 96px);
     height: clamp(40px, 8.8vmin, 96px);

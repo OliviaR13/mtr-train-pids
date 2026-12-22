@@ -206,6 +206,7 @@ export async function fetchInterchangeSchedules(currentRoute, stationCode, direc
                 darkText: true,
                 walk: false,
                 isLRT: true,
+                lrtRoutes: item.lrtRoutes ?? [],
                 targetDir: null,
                 towardsZh: '',
                 towardsEn: '',

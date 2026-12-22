@@ -128,8 +128,8 @@ export class LiveTrainFollower {
 
         const fallbackDest = branchHint || getDefaultDestForDirection(routeCode, direction);
         this.destCode = chosen?.dest || fallbackDest;
-        this.viaRoute = chosen?.route || '';
-        this.stations = getStationSequence(routeCode, direction, this.destCode, this.viaRoute);
+        this.viaRoute = chosen?.route || (boardingStation === 'RAC' ? 'RAC' : '');
+        this.stations = getStationSequence(routeCode, direction, this.destCode, this.viaRoute, boardingStation);
 
         let boardIdx = this.stations.indexOf(boardingStation);
         if (boardIdx < 0) boardIdx = 0;

@@ -87,14 +87,17 @@ function applySnapshot(snap) {
     SETTINGS.carNumber = sanitizeCarNumber(SETTINGS.carNumber, snap.route);
 }
 
+const FINAL_APPROACH_SEC = 18;
+
 function rebuildSimSequence(preferredStation = SETTINGS.station, preferredDest = SETTINGS.branchDest, viaRoute = state.viaRoute || '') {
     const route = getRoute(SETTINGS.route);
     const dest = preferredDest || getDefaultDestForDirection(SETTINGS.route, SETTINGS.direction);
-    const seq = getStationSequence(SETTINGS.route, SETTINGS.direction, dest, viaRoute);
+    const effectiveVia = (viaRoute || (preferredStation === 'RAC' ? 'RAC' : '')).toUpperCase();
+    const seq = getStationSequence(SETTINGS.route, SETTINGS.direction, dest, effectiveVia, preferredStation);
 
     state.route = SETTINGS.route;
     state.direction = SETTINGS.direction;
-    state.viaRoute = viaRoute;
+    state.viaRoute = effectiveVia;
     state.stations = seq;
     state.destCode = seq[seq.length - 1];
     state.carCount = route.carCount;
@@ -197,28 +200,39 @@ function tickSimulation() {
     state.simElapsedSec += speed;
 
     if (state.simElapsedSec < 5) {
+        // Phase 1: 5-station Zoomed Departure view (clean, no top/bottom chrome)
         state.phase = JourneyPhase.CRUISING;
         state.isZoomIntro = true;
         state.zoomIntroUntilMs = Date.now() + 2000;
         state.remainingSec = Math.max(60, Math.round((16 - state.simElapsedSec) * 8));
         state.ttnt = Math.ceil(state.remainingSec / 60);
     } else if (state.simElapsedSec < 16) {
+        // Phase 2: Mid-journey Full-Line DRM (100% clean, zero bottom bar)
         state.phase = JourneyPhase.CRUISING;
         state.isZoomIntro = false;
         state.zoomIntroUntilMs = 0;
         state.remainingSec = Math.max(45, Math.round((16 - state.simElapsedSec) * 8));
         state.ttnt = Math.ceil(state.remainingSec / 60);
     } else if (state.simElapsedSec < 24) {
+        // Phase 3a: Early Approaching — stays on Full-Line DRM WITH #07233a dark navy bar!
         state.phase = JourneyPhase.ARRIVING;
         state.isZoomIntro = false;
-        state.remainingSec = Math.max(11, Math.round((24 - state.simElapsedSec) * 4));
+        state.remainingSec = Math.max(20, Math.round(35 - (state.simElapsedSec - 16) * 2));
         state.ttnt = 1;
-    } else if (state.simElapsedSec < 33) {
+    } else if (state.simElapsedSec < 30) {
+        // Phase 3b: Final Approach — switches to #view-arrival with flashing yellow/white circle
+        state.phase = JourneyPhase.ARRIVING;
+        state.isZoomIntro = false;
+        state.remainingSec = Math.max(11, Math.round(17 - (state.simElapsedSec - 24)));
+        state.ttnt = 1;
+    } else if (state.simElapsedSec < 37) {
+        // Phase 4: Docked at platform — solid white hollow circle + plain black exit text
         state.phase = JourneyPhase.DOCKED;
         state.isZoomIntro = false;
         state.remainingSec = 0;
         state.ttnt = 0;
-    } else if (state.simElapsedSec < 38) {
+    } else if (state.simElapsedSec < 42) {
+        // Phase 5: Doors closing — yellow strip switches to "請勿靠近車門"
         state.phase = JourneyPhase.DEPARTING;
         state.isZoomIntro = false;
         state.remainingSec = 0;
@@ -252,12 +266,27 @@ function updateAutoView(force = false) {
         return;
     }
 
-    if (
-        state.phase === JourneyPhase.ARRIVING ||
-        state.phase === JourneyPhase.DOCKED ||
-        state.phase === JourneyPhase.DEPARTING
-    ) {
+    // Authentic MTR R-Train / Q-Train LCD transition sequence:
+    // 1) Departing previous station (isZoomIntro): locked on Mode A 5-Station Zoomed DRM
+    // 2) Cruising: cycles Mode B Full-Line DRM -> Pax Load -> Interchange
+    // 3) Early Approaching (ARRIVING, remainingSec > 18s): stays on Mode B Full-Line DRM WITH dark navy bar
+    // 4) Final Approach (ARRIVING, remainingSec <= 18s) -> DOCKED -> DEPARTING: full-screen Arrival Screen
+    if (state.phase === JourneyPhase.DOCKED || state.phase === JourneyPhase.DEPARTING) {
         state.activeView = DisplayView.NEXT_STATION;
+        state.lastViewSwitchAt = Date.now();
+        return;
+    }
+
+    if (state.phase === JourneyPhase.ARRIVING) {
+        state.activeView = (state.remainingSec > FINAL_APPROACH_SEC)
+            ? DisplayView.DRM
+            : DisplayView.NEXT_STATION;
+        state.lastViewSwitchAt = Date.now();
+        return;
+    }
+
+    if (state.isZoomIntro) {
+        state.activeView = DisplayView.DRM;
         state.lastViewSwitchAt = Date.now();
         return;
     }
@@ -327,20 +356,27 @@ async function boardReturnTrip() {
 }
 
 function cycleManualPhase() {
-    const order = [
-        JourneyPhase.CRUISING,
-        JourneyPhase.ARRIVING,
-        JourneyPhase.DOCKED,
-        JourneyPhase.DEPARTING
+    const steps = [
+        { phase: JourneyPhase.CRUISING, ttnt: 2, remainingSec: 110 },
+        { phase: JourneyPhase.ARRIVING, ttnt: 1, remainingSec: 28 }, // Early Approach: DRM + Dark Navy Bar
+        { phase: JourneyPhase.ARRIVING, ttnt: 1, remainingSec: 14 }, // Final Approach: Arrival Screen
+        { phase: JourneyPhase.DOCKED, ttnt: 0, remainingSec: 0 },
+        { phase: JourneyPhase.DEPARTING, ttnt: 0, remainingSec: 0 }
     ];
-    const next = order[(order.indexOf(state.phase) + 1) % order.length];
-    state.phase = next;
-    state.manualPhaseOverride = next;
+
+    let curStepIdx = 0;
+    if (state.phase === JourneyPhase.CRUISING) curStepIdx = 0;
+    else if (state.phase === JourneyPhase.ARRIVING) curStepIdx = state.remainingSec > FINAL_APPROACH_SEC ? 1 : 2;
+    else if (state.phase === JourneyPhase.DOCKED) curStepIdx = 3;
+    else if (state.phase === JourneyPhase.DEPARTING) curStepIdx = 4;
+
+    const next = steps[(curStepIdx + 1) % steps.length];
+    state.phase = next.phase;
+    state.manualPhaseOverride = next.phase;
     state.isZoomIntro = false;
     state.zoomIntroUntilMs = 0;
-    if (next === JourneyPhase.CRUISING) { state.ttnt = 2; state.remainingSec = 110; }
-    else if (next === JourneyPhase.ARRIVING) { state.ttnt = 1; state.remainingSec = 28; }
-    else { state.ttnt = 0; state.remainingSec = 0; }
+    state.ttnt = next.ttnt;
+    state.remainingSec = next.remainingSec;
 
     updateAutoView(true);
     UI.render(state);
@@ -458,11 +494,8 @@ function init() {
     if (params.has('via')) state.viaRoute = params.get('via').toUpperCase();
     if (params.has('train')) SETTINGS.selectedTrainIndex = Math.max(0, parseInt(params.get('train'), 10) || 0);
     if (params.has('bezel')) SETTINGS.cabinBezel = params.get('bezel') === '1';
-    if (params.has('zoom')) {
-        state.isZoomIntro = params.get('zoom') === '1';
-        state.zoomIntroUntilMs = state.isZoomIntro ? Date.now() + 60000 : 0;
-    }
-
+    const zoomParam = params.has('zoom') ? params.get('zoom') : null;
+    const remParam = params.has('rem') ? Math.max(0, parseInt(params.get('rem'), 10) || 0) : null;
     const initialPhaseParam = params.has('phase') ? params.get('phase').toUpperCase() : null;
     const validInitialPhase = initialPhaseParam && Object.values(JourneyPhase).includes(initialPhaseParam)
         ? initialPhaseParam
@@ -474,11 +507,29 @@ function init() {
 
     // Start immediately
     onJourneyConfigChanged().then(() => {
+        let needsRerender = false;
         if (validInitialPhase) {
             state.phase = validInitialPhase;
             state.manualPhaseOverride = validInitialPhase;
             state.isZoomIntro = false;
             state.zoomIntroUntilMs = 0;
+            if (remParam != null) {
+                state.remainingSec = remParam;
+            } else if (validInitialPhase === JourneyPhase.ARRIVING) {
+                state.remainingSec = 28;
+                state.ttnt = 1;
+            } else if (validInitialPhase === JourneyPhase.DOCKED || validInitialPhase === JourneyPhase.DEPARTING) {
+                state.remainingSec = 0;
+                state.ttnt = 0;
+            }
+            needsRerender = true;
+        }
+        if (zoomParam !== null) {
+            state.isZoomIntro = zoomParam === '1';
+            state.zoomIntroUntilMs = state.isZoomIntro ? Date.now() + 60000 : 0;
+            needsRerender = true;
+        }
+        if (needsRerender) {
             updateAutoView(true);
             UI.render(state);
         }
