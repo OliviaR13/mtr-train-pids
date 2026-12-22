@@ -166,6 +166,38 @@
                             </div>
                         </div>
 
+                        <div class="field" v-if="modeRef === 'LIVE'">
+                            <div class="train-picker-head">
+                                <label>{{ $t('settings.sections.train.pick_train') }}</label>
+                                <button type="button" class="train-refresh-btn" @click="refreshLiveTrains(true)">
+                                    ↻ {{ $t('settings.sections.train.refresh_trains') }}
+                                </button>
+                            </div>
+                            <div v-if="loadingTrains" class="train-picker-empty">
+                                {{ $t('settings.sections.train.loading_trains') }}
+                            </div>
+                            <div v-else-if="liveTrains.length === 0" class="train-picker-empty">
+                                {{ $t('settings.sections.train.no_trains') }}
+                            </div>
+                            <div v-else class="train-picker-list" role="radiogroup">
+                                <button
+                                    type="button"
+                                    class="train-pick-card"
+                                    :class="{ selected: selectedTrainIndexRef === idx }"
+                                    v-for="(tr, idx) in liveTrains"
+                                    :key="`${tr.seq}-${tr.dest}-${tr.timeStr}`"
+                                    @click="selectedTrainIndexRef = idx"
+                                >
+                                    <span class="train-pick-plat">{{ tr.plat || '-' }}</span>
+                                    <div class="train-pick-main">
+                                        <span class="train-pick-dest">{{ $t('settings.sections.train.to_dest', { dest: $t(`data.stations.${tr.dest}`) }) }}</span>
+                                        <span class="train-pick-sub">{{ $t('settings.sections.train.plat_label', { p: tr.plat || '-' }) }}<template v-if="formatTrainClock(tr)"> · {{ formatTrainClock(tr) }}</template></span>
+                                    </div>
+                                    <span class="train-pick-eta">{{ formatTrainEta(tr) }}</span>
+                                </button>
+                            </div>
+                        </div>
+
                         <div class="field">
                             <label>{{ $t('settings.sections.train.mounted_side.name') }}</label>
                             <glass-tabs
@@ -234,10 +266,6 @@
                                 <span class="toggle-label-text" @click="showWeatherRef = !showWeatherRef">{{ $t('settings.sections.display.weather') }}</span>
                                 <liquid-toggle id="toggle-weather" v-model="showWeatherRef" :aria-label="$t('settings.sections.display.weather')"></liquid-toggle>
                             </div>
-                            <div class="toggle-row" v-if="modeRef === 'LIVE'">
-                                <span class="toggle-label-text" @click="autoAdvanceLiveRef = !autoAdvanceLiveRef">{{ $t('settings.sections.display.auto_advance') }}</span>
-                                <liquid-toggle id="toggle-auto-advance" v-model="autoAdvanceLiveRef" :aria-label="$t('settings.sections.display.auto_advance')"></liquid-toggle>
-                            </div>
                             <div class="toggle-row">
                                 <span class="toggle-label-text" @click="keepScreenOnRef = !keepScreenOnRef">{{ $t('settings.sections.display.keep_screen_on') }}</span>
                                 <liquid-toggle id="toggle-wake-lock" v-model="keepScreenOnRef" :aria-label="$t('settings.sections.display.keep_screen_on')"></liquid-toggle>
@@ -250,7 +278,9 @@
                     <button type="button" class="btn-secondary" @click="toggleFullscreen">
                         {{ $t('settings.sections.generic.fullscreen.' + (isFullscreen ? 'entered' : 'exited')) }}
                     </button>
-                    <button type="submit" class="btn-primary">{{ $t('settings.sections.generic.start') }}</button>
+                    <button type="submit" class="btn-primary">
+                        {{ modeRef === 'LIVE' ? $t('settings.sections.generic.start_live') : $t('settings.sections.generic.start_sim') }}
+                    </button>
                 </div>
             </form>
         </section>
@@ -390,6 +420,7 @@
             <nav id="quick-dock" aria-label="Quick Train Controls">
                 <button type="button" class="dock-btn" data-dock-action="prev-station" title="上一站 (←)">◀ 上一站</button>
                 <button type="button" class="dock-btn" data-dock-action="next-station" title="下一站 (→)">下一站 ▶</button>
+                <button type="button" class="dock-btn" data-dock-action="return-trip" title="原站搭回程车 (R)">↺ 搭回程</button>
                 <button type="button" class="dock-btn" data-dock-action="cycle-phase" title="切换行驶/到站/停靠/关门阶段 (P)">切换阶段</button>
                 <button type="button" class="dock-btn" data-dock-action="toggle-pause" style="display:none">⏸ 暫停</button>
                 <span class="dock-sep"></span>

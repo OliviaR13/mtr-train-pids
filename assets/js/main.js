@@ -9,7 +9,8 @@ import {
     getRoute,
     getStationSequence
 } from './static/data.js';
-import { fetchInterchangeSchedules, fetchStationSchedule } from './train_api.js';
+import { fetchInterchangeSchedules } from './train_api.js';
+import { LiveTrainFollower } from './train_tracker.js';
 import { save, sanitizeCarNumber } from './local_storage.js';
 import UI from './train_ui.js';
 
@@ -20,6 +21,8 @@ const AUTO_CYCLE_MS = {
     [DisplayView.NEXT_STATION]: 9000
 };
 
+const follower = new LiveTrainFollower();
+
 const state = {
     route: SETTINGS.route,
     direction: SETTINGS.direction,
@@ -29,6 +32,8 @@ const state = {
     nextIndex: 1,
     phase: JourneyPhase.CRUISING,
     ttnt: 2,
+    remainingSec: 120,
+    progressRatio: 0,
     plat: '1',
     paxLoad: null,
     hasFullPaxLoad: false,
@@ -38,38 +43,65 @@ const state = {
     isDelay: false,
     liveConnected: false,
     apiSource: null,
+    terminated: false,
+    statusNote: '',
     interchangeSchedules: [],
     activeView: DisplayView.DRM,
     lastViewSwitchAt: Date.now(),
-    lastKnownFullPax: null,
-    lastLiveTtnt: null,
-    lastLivePhase: null,
     // Simulation state
     simPaused: false,
     simElapsedSec: 0,
     manualPhaseOverride: null
 };
 
-let fetchSeq = 0;
+let opSeq = 0;
 let lastInterchangeKey = '';
+let pollInFlight = false;
 
-function rebuildRouteSequence(preferredStation = SETTINGS.station, preferredDest = SETTINGS.branchDest) {
+function applySnapshot(snap) {
+    state.route = snap.route;
+    state.direction = snap.direction;
+    state.destCode = snap.destCode;
+    state.viaRoute = snap.viaRoute;
+    state.stations = snap.stations;
+    state.nextIndex = snap.nextIndex;
+    if (!state.manualPhaseOverride) {
+        state.phase = snap.phase;
+    }
+    state.ttnt = snap.ttnt;
+    state.remainingSec = snap.remainingSec;
+    state.progressRatio = snap.progressRatio;
+    state.plat = snap.plat;
+    state.paxLoad = snap.paxLoad;
+    state.hasFullPaxLoad = snap.hasFullPaxLoad;
+    state.paxIsSimulated = false;
+    state.carCount = snap.carCount;
+    state.firstClassCar = snap.firstClassCar;
+    state.isDelay = snap.isDelay;
+    state.liveConnected = snap.liveConnected;
+    state.apiSource = snap.apiSource;
+    state.terminated = snap.terminated;
+    state.statusNote = snap.statusNote;
+    SETTINGS.carNumber = sanitizeCarNumber(SETTINGS.carNumber, snap.route);
+}
+
+function rebuildSimSequence(preferredStation = SETTINGS.station, preferredDest = SETTINGS.branchDest) {
     const route = getRoute(SETTINGS.route);
     const dest = preferredDest || getDefaultDestForDirection(SETTINGS.route, SETTINGS.direction);
-    const seq = getStationSequence(SETTINGS.route, SETTINGS.direction, dest, state.viaRoute);
+    const seq = getStationSequence(SETTINGS.route, SETTINGS.direction, dest, '');
 
     state.route = SETTINGS.route;
     state.direction = SETTINGS.direction;
+    state.viaRoute = '';
     state.stations = seq;
     state.destCode = seq[seq.length - 1];
     state.carCount = route.carCount;
     state.firstClassCar = route.firstClassCar ? route.firstClassCar[SETTINGS.direction] ?? null : null;
+    state.terminated = false;
     SETTINGS.carNumber = sanitizeCarNumber(SETTINGS.carNumber, SETTINGS.route);
 
     let idx = seq.indexOf(preferredStation);
-    if (idx < 0) {
-        idx = Math.min(1, seq.length - 1);
-    }
+    if (idx < 0) idx = Math.min(1, seq.length - 1);
     state.nextIndex = idx;
 }
 
@@ -77,7 +109,6 @@ function generateSimPaxLoad(carCount) {
     const levels = ['L', 'L', 'M', 'M', 'M', 'H'];
     const arr = [];
     for (let c = 1; c <= carCount; c++) {
-        // Middle cars slightly busier like real MTR trains
         const midWeight = Math.abs(c - (carCount + 1) / 2) < carCount * 0.25 ? 2 : 0;
         const idx = Math.min(levels.length - 1, Math.floor(Math.random() * 4) + midWeight);
         arr.push({ car: String(c), availability: levels[idx] });
@@ -105,133 +136,56 @@ async function refreshInterchangesIfNeeded(force = false) {
     }
     lastInterchangeKey = key;
 
-    const mySeq = fetchSeq;
+    const mySeq = opSeq;
     const results = await fetchInterchangeSchedules(state.route, nextStationCode);
-    if (mySeq !== fetchSeq) return;
+    if (mySeq !== opSeq) return;
     state.interchangeSchedules = results;
     UI.render(state);
 }
 
-async function pollLiveTrainData(force = false) {
-    const nextStationCode = state.stations[state.nextIndex];
-    if (!nextStationCode) return;
+async function startLiveFollowing() {
+    const mySeq = ++opSeq;
+    state.manualPhaseOverride = null;
+    const snap = await follower.board(
+        SETTINGS.route,
+        SETTINGS.direction,
+        SETTINGS.station,
+        SETTINGS.selectedTrainIndex || 0,
+        SETTINGS.branchDest || ''
+    );
+    if (mySeq !== opSeq) return;
 
-    const mySeq = force ? ++fetchSeq : fetchSeq;
-    const sched = await fetchStationSchedule(state.route, nextStationCode, {
-        ttl: force ? 0 : 10000,
-        includeDelayCheck: true
-    });
-
-    if (mySeq !== fetchSeq) return;
-
-    state.liveConnected = sched.ok;
-    state.apiSource = sched.source;
-    state.isDelay = Boolean(sched.isDelay);
-
-    const list = sched.ok ? (sched[state.direction] ?? []) : [];
-
-    // Prefer a train matching selected branch terminus (if EAL/TKL), otherwise first live train
-    let train = null;
-    if (SETTINGS.branchDest) {
-        train = list.find(t => t.dest === SETTINGS.branchDest) || list[0] || null;
-    } else {
-        train = list[0] || null;
-    }
-
-    if (train) {
-        // Update sequence if live train reveals a specific branch or via-Racecourse routing
-        const needsRebuild =
-            (train.route && train.route !== state.viaRoute) ||
-            (train.dest && state.stations[state.stations.length - 1] !== train.dest &&
-                (state.route === 'EAL' || state.route === 'TKL'));
-
-        if (needsRebuild) {
-            state.viaRoute = train.route || '';
-            const newSeq = getStationSequence(state.route, state.direction, train.dest, state.viaRoute);
-            const newIdx = newSeq.indexOf(nextStationCode);
-            if (newIdx >= 0) {
-                state.stations = newSeq;
-                state.nextIndex = newIdx;
-                state.destCode = train.dest;
-            }
-        } else if (train.dest) {
-            state.destCode = train.dest;
-        }
-
-        // Auto-advance when tracked train departs the current station in LIVE mode
-        if (
-            SETTINGS.mode === 'LIVE' &&
-            SETTINGS.autoAdvanceLive &&
-            !state.manualPhaseOverride &&
-            state.lastLiveTtnt !== null &&
-            state.lastLiveTtnt <= 1 &&
-            train.ttnt >= 3 &&
-            state.nextIndex < state.stations.length - 1
-        ) {
-            state.nextIndex += 1;
-            SETTINGS.station = state.stations[state.nextIndex];
-            state.lastLiveTtnt = null;
-            state.lastKnownFullPax = null;
-            save();
-            await pollLiveTrainData(true);
-            return;
-        }
-
-        state.ttnt = train.ttnt;
-        state.plat = train.plat || state.plat;
-        state.carCount = train.carCount || state.carCount;
-        state.firstClassCar = train.firstClassCar;
-        state.lastLiveTtnt = train.ttnt;
-
-        if (train.hasFullPaxLoad) {
-            state.paxLoad = train.paxLoad;
-            state.hasFullPaxLoad = true;
-            state.paxIsSimulated = false;
-            state.lastKnownFullPax = train.paxLoad;
-        } else if (state.lastKnownFullPax) {
-            state.paxLoad = state.lastKnownFullPax;
-            state.hasFullPaxLoad = true;
-            state.paxIsSimulated = false;
-        } else if (SETTINGS.mode === 'SIM') {
-            state.paxLoad = generateSimPaxLoad(state.carCount);
-            state.hasFullPaxLoad = true;
-            state.paxIsSimulated = true;
-        } else {
-            state.paxLoad = null;
-            state.hasFullPaxLoad = false;
-        }
-
-        if (SETTINGS.mode === 'LIVE' && !state.manualPhaseOverride) {
-            if (train.timeType === 'D' && train.ttnt <= 1) {
-                state.phase = JourneyPhase.DEPARTING;
-            } else if (train.ttnt === 0) {
-                state.phase = JourneyPhase.DOCKED;
-            } else if (train.ttnt === 1) {
-                state.phase = JourneyPhase.ARRIVING;
-            } else {
-                state.phase = JourneyPhase.CRUISING;
-            }
-        }
-    } else if (SETTINGS.mode === 'SIM' && !state.hasFullPaxLoad) {
-        state.paxLoad = generateSimPaxLoad(state.carCount);
-        state.hasFullPaxLoad = true;
-        state.paxIsSimulated = true;
-    }
-
-    await refreshInterchangesIfNeeded(force);
-    updateAutoView(false);
+    applySnapshot(snap);
+    updateAutoView(true);
     UI.render(state);
+    await refreshInterchangesIfNeeded(true);
 }
 
-/**
- * Built-in Journey Simulator tick (runs every 1s in SIM mode).
- * Phase timeline per station (at 1x speed):
- *   0..14s  CRUISING (ttnt counts down 3 -> 2)
- *   14..22s ARRIVING (ttnt = 1)
- *   22..31s DOCKED   (ttnt = 0, doors open — photo-1.jpg!)
- *   31..36s DEPARTING (doors closing — Q-Train_door.jpg!)
- *   36s -> advance to next station (or turn around at terminus)
- */
+async function pollLiveFollower(force = false) {
+    if (SETTINGS.mode !== 'LIVE' || pollInFlight) return;
+    const mySeq = opSeq;
+    pollInFlight = true;
+    try {
+        const { snapshot, stationChanged } = await follower.poll(force);
+        if (mySeq !== opSeq) return;
+
+        applySnapshot(snapshot);
+        if (stationChanged) {
+            state.manualPhaseOverride = null;
+            SETTINGS.station = state.stations[state.nextIndex];
+            save();
+            window.dispatchEvent(new CustomEvent('train-state-synced'));
+            updateAutoView(true);
+            await refreshInterchangesIfNeeded(true);
+        } else {
+            updateAutoView(false);
+        }
+        UI.render(state);
+    } finally {
+        pollInFlight = false;
+    }
+}
+
 function tickSimulation() {
     if (SETTINGS.mode !== 'SIM' || state.simPaused || state.manualPhaseOverride) return;
 
@@ -240,30 +194,34 @@ function tickSimulation() {
 
     if (state.simElapsedSec < 14) {
         state.phase = JourneyPhase.CRUISING;
-        state.ttnt = state.simElapsedSec < 7 ? 3 : 2;
+        state.remainingSec = Math.max(45, Math.round((14 - state.simElapsedSec) * 8));
+        state.ttnt = Math.ceil(state.remainingSec / 60);
     } else if (state.simElapsedSec < 22) {
         state.phase = JourneyPhase.ARRIVING;
+        state.remainingSec = Math.max(11, Math.round((22 - state.simElapsedSec) * 4));
         state.ttnt = 1;
     } else if (state.simElapsedSec < 31) {
         state.phase = JourneyPhase.DOCKED;
+        state.remainingSec = 0;
         state.ttnt = 0;
     } else if (state.simElapsedSec < 36) {
         state.phase = JourneyPhase.DEPARTING;
+        state.remainingSec = 0;
         state.ttnt = 0;
     } else {
         state.simElapsedSec = 0;
         if (state.nextIndex < state.stations.length - 1) {
             state.nextIndex += 1;
         } else {
-            // Reached terminus: turn around!
             SETTINGS.direction = SETTINGS.direction === 'UP' ? 'DOWN' : 'UP';
             state.direction = SETTINGS.direction;
-            rebuildRouteSequence(null, '');
+            rebuildSimSequence(null, '');
             state.nextIndex = Math.min(1, state.stations.length - 1);
         }
         SETTINGS.station = state.stations[state.nextIndex];
         state.phase = JourneyPhase.CRUISING;
-        state.ttnt = 3;
+        state.remainingSec = 120;
+        state.ttnt = 2;
         state.paxLoad = generateSimPaxLoad(state.carCount);
         state.hasFullPaxLoad = true;
         state.paxIsSimulated = true;
@@ -277,19 +235,16 @@ function updateAutoView(force = false) {
         return;
     }
 
-    // In ARRIVING / DOCKED / DEPARTING phases, immediately show the authentic Station Arrival / Mind-the-Gap / Doors-Closing LCD!
     if (
         state.phase === JourneyPhase.ARRIVING ||
         state.phase === JourneyPhase.DOCKED ||
         state.phase === JourneyPhase.DEPARTING
     ) {
-        // When arriving at an interchange station, show Arrival hero first, then briefly glance at Interchange ETAs if cruising->arriving
         state.activeView = DisplayView.NEXT_STATION;
         state.lastViewSwitchAt = Date.now();
         return;
     }
 
-    // While CRUISING, smoothly rotate: DRM -> (PaxLoad if available) -> (Interchange if interchange station) -> DRM
     const playlist = [DisplayView.DRM];
     if (state.hasFullPaxLoad) {
         playlist.push(DisplayView.PAX_LOAD);
@@ -313,18 +268,43 @@ function updateAutoView(force = false) {
     }
 }
 
-function stepStation(delta) {
+async function stepStation(delta) {
     const target = Math.max(0, Math.min(state.stations.length - 1, state.nextIndex + delta));
     if (target === state.nextIndex) return;
-    state.nextIndex = target;
-    SETTINGS.station = state.stations[target];
-    state.simElapsedSec = 0;
     state.manualPhaseOverride = null;
-    state.lastLiveTtnt = null;
-    state.lastKnownFullPax = null;
+    SETTINGS.station = state.stations[target];
     save();
     window.dispatchEvent(new CustomEvent('train-state-synced'));
-    pollLiveTrainData(true);
+
+    if (SETTINGS.mode === 'LIVE') {
+        const mySeq = ++opSeq;
+        const snap = await follower.jumpToIndex(target);
+        if (mySeq !== opSeq) return;
+        applySnapshot(snap);
+        updateAutoView(true);
+        UI.render(state);
+        await refreshInterchangesIfNeeded(true);
+    } else {
+        state.nextIndex = target;
+        state.simElapsedSec = 0;
+        state.phase = JourneyPhase.CRUISING;
+        state.remainingSec = 110;
+        state.ttnt = 2;
+        updateAutoView(true);
+        UI.render(state);
+        await refreshInterchangesIfNeeded(true);
+    }
+}
+
+async function boardReturnTrip() {
+    const currentSta = state.stations[state.nextIndex] || SETTINGS.station;
+    SETTINGS.direction = SETTINGS.direction === 'UP' ? 'DOWN' : 'UP';
+    SETTINGS.station = currentSta;
+    SETTINGS.branchDest = '';
+    SETTINGS.selectedTrainIndex = 0;
+    save();
+    window.dispatchEvent(new CustomEvent('train-state-synced'));
+    await onJourneyConfigChanged();
 }
 
 function cycleManualPhase() {
@@ -337,9 +317,9 @@ function cycleManualPhase() {
     const next = order[(order.indexOf(state.phase) + 1) % order.length];
     state.phase = next;
     state.manualPhaseOverride = next;
-    if (next === JourneyPhase.CRUISING) state.ttnt = 2;
-    else if (next === JourneyPhase.ARRIVING) state.ttnt = 1;
-    else state.ttnt = 0;
+    if (next === JourneyPhase.CRUISING) { state.ttnt = 2; state.remainingSec = 110; }
+    else if (next === JourneyPhase.ARRIVING) { state.ttnt = 1; state.remainingSec = 28; }
+    else { state.ttnt = 0; state.remainingSec = 0; }
 
     updateAutoView(true);
     UI.render(state);
@@ -350,6 +330,8 @@ function handleDockAction(action, value) {
         stepStation(-1);
     } else if (action === 'next-station') {
         stepStation(1);
+    } else if (action === 'return-trip') {
+        boardReturnTrip();
     } else if (action === 'cycle-phase') {
         cycleManualPhase();
     } else if (action === 'view') {
@@ -383,9 +365,7 @@ function setupKeyboardShortcuts() {
         const overlay = document.getElementById('overlay');
         const overlayOpen = overlay && !overlay.classList.contains('hidden');
         if (overlayOpen) {
-            if (e.key === 'Escape') {
-                overlay.classList.add('hidden');
-            }
+            if (e.key === 'Escape') overlay.classList.add('hidden');
             return;
         }
         if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
@@ -402,30 +382,35 @@ function setupKeyboardShortcuts() {
             if (SETTINGS.mode === 'SIM') handleDockAction('toggle-pause');
             else cycleManualPhase();
         } else if (e.key.toLowerCase() === 'p') cycleManualPhase();
+        else if (e.key.toLowerCase() === 'r') boardReturnTrip();
         else if (e.key.toLowerCase() === 'b') handleDockAction('bezel');
         else if (e.key.toLowerCase() === 's' || e.key === ',') handleDockAction('settings');
     });
 }
 
-function onConfigChanged() {
-    state.viaRoute = '';
+async function onJourneyConfigChanged() {
     state.manualPhaseOverride = null;
-    state.lastLiveTtnt = null;
-    state.lastKnownFullPax = null;
     state.simElapsedSec = 0;
-    rebuildRouteSequence(SETTINGS.station, SETTINGS.branchDest);
 
-    if (SETTINGS.mode === 'SIM') {
+    if (SETTINGS.mode === 'LIVE') {
+        await startLiveFollowing();
+    } else {
+        rebuildSimSequence(SETTINGS.station, SETTINGS.branchDest);
         state.paxLoad = generateSimPaxLoad(state.carCount);
         state.hasFullPaxLoad = true;
         state.paxIsSimulated = true;
         state.phase = JourneyPhase.CRUISING;
+        state.remainingSec = 110;
         state.ttnt = 2;
+        updateAutoView(true);
+        UI.render(state);
+        await refreshInterchangesIfNeeded(true);
     }
+}
 
+function onDisplayConfigChanged() {
     updateAutoView(true);
     UI.render(state);
-    pollLiveTrainData(true);
 }
 
 function init() {
@@ -436,35 +421,41 @@ function init() {
     if (params.has('dir')) SETTINGS.direction = params.get('dir').toUpperCase();
     if (params.has('mode')) SETTINGS.mode = params.get('mode').toUpperCase();
     if (params.has('view')) SETTINGS.displayView = params.get('view').toUpperCase();
+    if (params.has('train')) SETTINGS.selectedTrainIndex = Math.max(0, parseInt(params.get('train'), 10) || 0);
     if (params.has('bezel')) SETTINGS.cabinBezel = params.get('bezel') === '1';
 
     UI.setup({ onDockAction: handleDockAction });
     setupKeyboardShortcuts();
-    rebuildRouteSequence(SETTINGS.station, SETTINGS.branchDest);
 
-    if (SETTINGS.mode === 'SIM') {
-        state.paxLoad = generateSimPaxLoad(state.carCount);
-        state.hasFullPaxLoad = true;
-        state.paxIsSimulated = true;
-    }
+    // Start immediately
+    onJourneyConfigChanged();
 
-    updateAutoView(true);
-    UI.render(state);
-    pollLiveTrainData(true);
+    window.addEventListener('pids-journey-changed', () => { onJourneyConfigChanged(); });
+    window.addEventListener('pids-display-changed', () => { onDisplayConfigChanged(); });
 
-    window.addEventListener('pids-config-changed', onConfigChanged);
-
-    // 1s UI + Simulation tick
+    // 1-second tick for real-time sub-minute countdown + automatic door cycle & handover
     setInterval(() => {
-        tickSimulation();
+        if (SETTINGS.mode === 'LIVE') {
+            if (!state.manualPhaseOverride) {
+                const { needImmediatePoll } = follower.tick();
+                applySnapshot(follower.getSnapshot());
+                if (needImmediatePoll) {
+                    pollLiveFollower(true);
+                }
+            }
+        } else {
+            tickSimulation();
+        }
         updateAutoView(false);
         UI.render(state);
     }, 1000);
 
-    // 10s Live API poll (in LIVE mode, and also refreshes real paxLoad / interchange ETAs in SIM mode)
+    // 8-second multi-station live train correlation poll
     setInterval(() => {
-        pollLiveTrainData(false);
-    }, 10000);
+        if (SETTINGS.mode === 'LIVE') {
+            pollLiveFollower(false);
+        }
+    }, 8000);
 }
 
 if (document.readyState === 'loading') {

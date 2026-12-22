@@ -1,9 +1,9 @@
 const LANG = {
     intro: {
         welcome: 'MTR In-Train PIDS Simulator',
-        description_1: 'Simulates Hong Kong MTR R-Train & Q-Train overhead door Dynamic Route Map (DRM) and arrival displays with live Next Train & Car Loading feeds.',
-        description_2: 'Configure the line, direction, and target station on the right (or below on mobile), then tap "Start Simulation!".',
-        description_3: 'Tap the top bar anytime to reopen settings. Hover/tap the bottom edge for quick controls (Arrow keys to step stations, 1-4 for views, B for bezel).',
+        description_1: 'Simulates Hong Kong MTR R-Train & Q-Train overhead Dynamic Route Map (DRM) & arrival displays — lock onto a real live train and ride with it station by station.',
+        description_2: 'Pick a line, direction, boarding station, and live train on the right (or below on mobile), then tap "Board & Follow!".',
+        description_3: 'Tap the top bar anytime to switch trains or settings. Hover/tap bottom edge for quick controls (←/→ step, R return trip, 1-4 views, B bezel).',
         languages: 'Language',
         language: {
             zh: '简体中文',
@@ -14,13 +14,13 @@ const LANG = {
         oss: 'Reference: mtr-pids-zh-cn'
     },
     settings: {
-        title: 'Train PIDS Settings',
+        title: 'Train Follower Settings',
         sections: {
             train: {
-                title: 'Train & Journey',
+                title: 'Board & Follow',
                 mode: {
                     name: 'Operation Mode',
-                    live: 'Live Tracking (MTR Open Data)',
+                    live: 'Follow Live Train',
                     sim: 'Journey Simulation'
                 },
                 route: 'Line',
@@ -29,10 +29,19 @@ const LANG = {
                     to: 'Towards {dir}'
                 },
                 branch: {
-                    name: 'Branch Terminus',
-                    auto: 'Auto (Follow Live Train)'
+                    name: 'Branch Terminus (Sim)',
+                    auto: 'Default Mainline'
                 },
-                station: 'Next / Target Station',
+                station: 'Boarding Station',
+                pick_train: 'Select Live Train to Board',
+                refresh_trains: 'Refresh',
+                loading_trains: 'Fetching live trains at this station…',
+                no_trains: 'No live trains reported right now; will wait for departure',
+                plat_label: 'Plat {p}',
+                to_dest: 'To {dest}',
+                arriving_now: 'Arriving',
+                departing_now: 'Departing',
+                eta_min: '{m} min',
                 car_number: 'Current Car',
                 car_item: 'Car {n}',
                 car_first_class: 'Car {n} (First Class)',
@@ -60,7 +69,7 @@ const LANG = {
                 },
                 map_style: {
                     name: 'Route Map Layout',
-                    SMART: 'Smart Focus (Zoomed Window)',
+                    SMART: 'Smart Focus (Zoomed)',
                     FULL: 'Full Line Overview'
                 },
                 adhoc: {
@@ -80,7 +89,6 @@ const LANG = {
                 interchange_eta: 'Show Live Interchange Next Trains',
                 route_header: 'Line-Colored Top Bar',
                 weather: 'Show Hong Kong Weather',
-                auto_advance: 'Auto-Advance Station in Live Mode',
                 keep_screen_on: 'Keep Screen On'
             },
             generic: {
@@ -88,7 +96,8 @@ const LANG = {
                     entered: 'Exit Fullscreen',
                     exited: 'Fullscreen'
                 },
-                start: 'Start Simulation!'
+                start_live: 'Board & Follow!',
+                start_sim: 'Start Simulation!'
             }
         }
     },

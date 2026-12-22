@@ -10,11 +10,12 @@ import {
     getSelectableStations,
     getStation
 } from '../static/data.js';
+import { fetchStationSchedule } from '../train_api.js';
 import { save, sanitizeCarNumber } from '../local_storage.js';
 import LiquidToggle from './liquid_toggle.js';
 import GlassTabs from './glass_tabs.js';
 
-const { createApp, ref, computed, watch, watchEffect, onMounted, onUnmounted } = Vue;
+const { createApp, ref, computed, watch, onMounted, onUnmounted } = Vue;
 
 const i18n = VueI18n.createI18n({
     legacy: false,
@@ -35,6 +36,7 @@ const app = createApp({
         const directionRef = ref(SETTINGS.direction);
         const branchDestRef = ref(SETTINGS.branchDest);
         const stationRef = ref(SETTINGS.station);
+        const selectedTrainIndexRef = ref(SETTINGS.selectedTrainIndex || 0);
         const carNumberRef = ref(SETTINGS.carNumber);
         const mountedSideRef = ref(SETTINGS.mountedSide);
         const displayViewRef = ref(SETTINGS.displayView);
@@ -43,11 +45,15 @@ const app = createApp({
         const showInterchangeEtaRef = ref(SETTINGS.showInterchangeEta);
         const routeColorHeaderRef = ref(SETTINGS.routeColorHeader);
         const showWeatherRef = ref(SETTINGS.showWeather);
-        const autoAdvanceLiveRef = ref(SETTINGS.autoAdvanceLive);
         const simSpeedRef = ref(SETTINGS.simSpeed);
         const adhocRef = ref(SETTINGS.adhoc);
         const keepScreenOnRef = ref(SETTINGS.keepScreenOn);
         const isFullscreen = ref(document.fullscreenElement != null);
+
+        // Live boardable trains list at the chosen boarding station
+        const liveTrains = ref([]);
+        const loadingTrains = ref(false);
+        let loadTrainsSeq = 0;
 
         let wakeLockSentinel = null;
         let noSleepVideo = null;
@@ -66,17 +72,16 @@ const app = createApp({
         ]);
 
         const branchOptions = computed(() => {
-            if (routeRef.value === 'EAL' && directionRef.value === 'UP') {
-                return ['LOW', 'LMC'];
-            }
-            if (routeRef.value === 'TKL' && directionRef.value === 'UP') {
-                return ['POA', 'LHP'];
-            }
+            if (modeRef.value !== 'SIM') return [];
+            if (routeRef.value === 'EAL' && directionRef.value === 'UP') return ['LOW', 'LMC'];
+            if (routeRef.value === 'TKL' && directionRef.value === 'UP') return ['POA', 'LHP'];
             return [];
         });
 
         const selectableStations = computed(() => {
-            return getSelectableStations(routeRef.value, directionRef.value, branchDestRef.value);
+            const full = getSelectableStations(routeRef.value, directionRef.value, branchDestRef.value);
+            // Exclude final terminus as a boarding station when > 2 stations exist (so there's somewhere to ride!)
+            return full.length > 2 ? full.slice(0, -1) : full;
         });
 
         const carOptions = computed(() => {
@@ -95,7 +100,6 @@ const app = createApp({
         });
 
         const activeAccentColor = computed(() => activeRoute.value?.color || '#002b54');
-
         const activeRouteLabel = computed(() => t(`data.routes.${routeRef.value}`));
 
         const activeStationSummary = computed(() => {
@@ -117,22 +121,75 @@ const app = createApp({
             return (st?.name || '落馬洲|Lok Ma Chau').split('|')[1] || '';
         });
 
-        function notifyConfigChanged() {
-            window.dispatchEvent(new CustomEvent('pids-config-changed'));
+        async function refreshLiveTrains(force = false) {
+            if (modeRef.value !== 'LIVE') {
+                liveTrains.value = [];
+                return;
+            }
+            const seq = ++loadTrainsSeq;
+            loadingTrains.value = true;
+            try {
+                const sched = await fetchStationSchedule(routeRef.value, stationRef.value, {
+                    ttl: force ? 0 : 8000,
+                    includeDelayCheck: false
+                });
+                if (seq !== loadTrainsSeq) return;
+                const list = sched.ok ? (sched[directionRef.value] ?? []).slice(0, 4) : [];
+                liveTrains.value = list;
+                if (selectedTrainIndexRef.value >= list.length) {
+                    selectedTrainIndexRef.value = 0;
+                }
+            } finally {
+                if (seq === loadTrainsSeq) loadingTrains.value = false;
+            }
         }
 
+        function formatTrainEta(train) {
+            if (train.ttnt === 0) {
+                return train.timeType === 'D'
+                    ? t('settings.sections.train.departing_now')
+                    : t('settings.sections.train.arriving_now');
+            }
+            if (train.ttnt === 1) {
+                return train.timeType === 'D'
+                    ? t('settings.sections.train.departing_now')
+                    : t('settings.sections.train.arriving_now');
+            }
+            return t('settings.sections.train.eta_min', { m: train.ttnt });
+        }
+
+        function formatTrainClock(train) {
+            if (!train.arrTime) return '';
+            return train.arrTime.toLocaleTimeString('en-GB', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+                timeZone: 'Asia/Hong_Kong'
+            });
+        }
+
+        function notifyDisplayChanged() {
+            window.dispatchEvent(new CustomEvent('pids-display-changed'));
+        }
+
+        function notifyJourneyChanged() {
+            window.dispatchEvent(new CustomEvent('pids-journey-changed'));
+        }
+
+        // Route change -> pick valid boarding station & reload boardable trains
         watch(routeRef, (newRoute) => {
             SETTINGS.route = newRoute;
-            const route = getRoute(newRoute);
             branchDestRef.value = '';
-            const list = getSelectableStations(newRoute, directionRef.value, '');
-            stationRef.value = list[Math.min(1, list.length - 1)] || list[0];
+            const list = selectableStations.value;
+            stationRef.value = list[Math.min(2, list.length - 1)] || list[0];
+            selectedTrainIndexRef.value = 0;
             carNumberRef.value = sanitizeCarNumber(carNumberRef.value, newRoute);
             SETTINGS.branchDest = '';
             SETTINGS.station = stationRef.value;
+            SETTINGS.selectedTrainIndex = 0;
             SETTINGS.carNumber = carNumberRef.value;
             save();
-            notifyConfigChanged();
+            refreshLiveTrains(false);
         });
 
         watch([directionRef, branchDestRef], () => {
@@ -140,16 +197,42 @@ const app = createApp({
             SETTINGS.branchDest = branchDestRef.value;
             const list = selectableStations.value;
             if (!list.includes(stationRef.value)) {
-                stationRef.value = list[Math.min(1, list.length - 1)] || list[0];
+                stationRef.value = list[Math.min(2, list.length - 1)] || list[0];
             }
+            selectedTrainIndexRef.value = 0;
             SETTINGS.station = stationRef.value;
+            SETTINGS.selectedTrainIndex = 0;
             save();
-            notifyConfigChanged();
+            refreshLiveTrains(false);
         });
 
-        watchEffect(() => {
-            SETTINGS.mode = modeRef.value;
+        watch([stationRef, modeRef], () => {
             SETTINGS.station = stationRef.value;
+            SETTINGS.mode = modeRef.value;
+            selectedTrainIndexRef.value = 0;
+            SETTINGS.selectedTrainIndex = 0;
+            save();
+            refreshLiveTrains(false);
+        });
+
+        watch(selectedTrainIndexRef, (val) => {
+            SETTINGS.selectedTrainIndex = val;
+        });
+
+        // Display-only settings update immediately without interrupting live train tracking
+        watch([
+            carNumberRef,
+            mountedSideRef,
+            displayViewRef,
+            mapStyleRef,
+            cabinBezelRef,
+            showInterchangeEtaRef,
+            routeColorHeaderRef,
+            showWeatherRef,
+            simSpeedRef,
+            adhocRef,
+            keepScreenOnRef
+        ], () => {
             SETTINGS.carNumber = sanitizeCarNumber(carNumberRef.value, routeRef.value);
             SETTINGS.mountedSide = mountedSideRef.value;
             SETTINGS.displayView = displayViewRef.value;
@@ -158,12 +241,11 @@ const app = createApp({
             SETTINGS.showInterchangeEta = showInterchangeEtaRef.value;
             SETTINGS.routeColorHeader = routeColorHeaderRef.value;
             SETTINGS.showWeather = showWeatherRef.value;
-            SETTINGS.autoAdvanceLive = autoAdvanceLiveRef.value;
             SETTINGS.simSpeed = Number(simSpeedRef.value) || 1;
             SETTINGS.adhoc = adhocRef.value;
             SETTINGS.keepScreenOn = keepScreenOnRef.value;
             save();
-            notifyConfigChanged();
+            notifyDisplayChanged();
         });
 
         function syncFromExternalState() {
@@ -238,6 +320,7 @@ const app = createApp({
             document.addEventListener('visibilitychange', handleVisibilityChange);
             window.addEventListener('train-state-synced', syncFromExternalState);
             if (keepScreenOnRef.value) requestWakeLock();
+            refreshLiveTrains(false);
         });
 
         onUnmounted(() => {
@@ -259,10 +342,16 @@ const app = createApp({
         function close(e) {
             e.preventDefault();
             if (keepScreenOnRef.value) requestWakeLock();
-            document.getElementById('overlay')?.classList.add('hidden');
-            localStorage.setItem('train_pids_ui_lang', locale.value);
+            SETTINGS.mode = modeRef.value;
+            SETTINGS.route = routeRef.value;
+            SETTINGS.direction = directionRef.value;
+            SETTINGS.branchDest = branchDestRef.value;
+            SETTINGS.station = stationRef.value;
+            SETTINGS.selectedTrainIndex = selectedTrainIndexRef.value;
             save();
-            notifyConfigChanged();
+            localStorage.setItem('train_pids_ui_lang', locale.value);
+            document.getElementById('overlay')?.classList.add('hidden');
+            notifyJourneyChanged();
         }
 
         return {
@@ -276,6 +365,7 @@ const app = createApp({
             directionRef,
             branchDestRef,
             stationRef,
+            selectedTrainIndexRef,
             carNumberRef,
             mountedSideRef,
             displayViewRef,
@@ -284,11 +374,12 @@ const app = createApp({
             showInterchangeEtaRef,
             routeColorHeaderRef,
             showWeatherRef,
-            autoAdvanceLiveRef,
             simSpeedRef,
             adhocRef,
             keepScreenOnRef,
             isFullscreen,
+            liveTrains,
+            loadingTrains,
             modeOptions,
             mountedSideOptions,
             branchOptions,
@@ -299,6 +390,9 @@ const app = createApp({
             activeStationSummary,
             previewStationZh,
             previewStationEn,
+            refreshLiveTrains,
+            formatTrainEta,
+            formatTrainClock,
             toggleFullscreen,
             close
         };

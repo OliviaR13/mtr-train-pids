@@ -3,7 +3,7 @@
 import SETTINGS from './static/settings.js';
 import { getRoute } from './static/data.js';
 
-const STORAGE_KEY = 'mtr_train_pids_config_v1';
+const STORAGE_KEY = 'mtr_train_pids_config_v2';
 
 export function sanitizeCarNumber(value, routeCode = SETTINGS.route) {
     const maxCars = getRoute(routeCode)?.carCount ?? 8;
@@ -42,7 +42,6 @@ function read() {
         'showInterchangeEta',
         'showWeather',
         'routeColorHeader',
-        'autoAdvanceLive',
         'simSpeed',
         'adhoc',
         'keepScreenOn'

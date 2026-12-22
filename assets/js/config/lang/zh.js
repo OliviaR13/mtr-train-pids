@@ -1,9 +1,9 @@
 const LANG = {
     intro: {
         welcome: '欢迎使用港铁列车 PIDS 模拟器',
-        description_1: '复刻香港港铁 R-Train / Q-Train 车厢车门上方动态路线图（DRM）与到站显示屏，实时接入港铁列车到站与车厢载客量数据。',
-        description_2: '请在右侧（手机端为下方）选择线路、方向与车站，点击「开始模拟！」。',
-        description_3: '运行中点击顶部标题栏可随时返回设置，轻触屏幕底部可呼出快捷控制栏（支持键盘方向键切站、1-4 切视图、B 切条屏边框）。',
+        description_1: '复刻香港港铁 R-Train / Q-Train 车厢门顶动态路线图（DRM）与到站显示屏，实时锁定一班港铁列车，全程随车逐站推进。',
+        description_2: '请在右侧（手机端为下方）选择线路、方向、上车站并挑选要跟随的实时班次，点击「上车跟随！」。',
+        description_3: '运行中点击顶部标题栏可随时换车或调整设置，轻触屏幕底部可呼出快捷栏（←/→ 切站、R 搭回程、1-4 切视图、B 切条屏框）。',
         languages: '语言',
         language: {
             zh: '简体中文',
@@ -14,13 +14,13 @@ const LANG = {
         oss: '参考项目 mtr-pids-zh-cn'
     },
     settings: {
-        title: '列车屏设置',
+        title: '列车跟车设置',
         sections: {
             train: {
-                title: '列车与行车',
+                title: '上车与跟车',
                 mode: {
                     name: '运行模式',
-                    live: '实时追踪 (港铁开放数据)',
+                    live: '实时跟车（实车追踪）',
                     sim: '自动行车模拟'
                 },
                 route: '线路',
@@ -29,10 +29,19 @@ const LANG = {
                     to: '往 {dir} 方向'
                 },
                 branch: {
-                    name: '支线终点',
-                    auto: '自动（按实时首班车）'
+                    name: '支线终点（模拟）',
+                    auto: '默认主线'
                 },
-                station: '下一站 / 目标站',
+                station: '上车站 / 起点站',
+                pick_train: '选择要上车跟随的实时列车',
+                refresh_trains: '刷新班次',
+                loading_trains: '正在获取该站实时列车班次…',
+                no_trains: '当前暂无该方向实时班次，将自动等待发车',
+                plat_label: '{p}号月台',
+                to_dest: '往 {dest}',
+                arriving_now: '即将抵达',
+                departing_now: '正在开出',
+                eta_min: '{m} 分钟',
                 car_number: '所在车厢',
                 car_item: '第 {n} 卡',
                 car_first_class: '第 {n} 卡（头等）',
@@ -80,7 +89,6 @@ const LANG = {
                 interchange_eta: '显示换乘线路实时班次',
                 route_header: '顶部栏使用线路主题色',
                 weather: '顶部栏显示香港实时天气',
-                auto_advance: '实时模式列车离站自动推进下一站',
                 keep_screen_on: '屏幕常亮'
             },
             generic: {
@@ -88,7 +96,8 @@ const LANG = {
                     entered: '退出全屏',
                     exited: '全屏显示'
                 },
-                start: '开始模拟！'
+                start_live: '上车跟随！',
+                start_sim: '开始模拟！'
             }
         }
     },

@@ -81,10 +81,24 @@ function getDoorOpenRelationship(routeCode, stationCode, direction) {
     };
 }
 
-function formatEtaLabel(ttnt, phase) {
+function formatCountdownSec(sec) {
+    const s = Math.max(0, Math.round(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${String(r).padStart(2, '0')}`;
+}
+
+function formatEtaLabel(ttnt, phase, remainingSec = null, terminated = false) {
+    if (terminated) return { zh: '已抵達終點站', en: 'Terminus' };
     if (phase === JourneyPhase.DOCKED) return { zh: '現正停靠', en: 'Now at' };
     if (phase === JourneyPhase.DEPARTING) return { zh: '正在開出', en: 'Departing' };
-    if (phase === JourneyPhase.ARRIVING || ttnt <= 1) return { zh: '即將抵達', en: 'Arriving' };
+    if (phase === JourneyPhase.ARRIVING || ttnt <= 1 && (remainingSec == null || remainingSec <= 42)) {
+        return { zh: '即將抵達', en: 'Arriving' };
+    }
+    if (remainingSec != null && remainingSec > 42) {
+        const mmss = formatCountdownSec(remainingSec);
+        return { zh: `約 ${mmss}`, en: `~${mmss}` };
+    }
     return { zh: `約 ${ttnt} 分鐘`, en: `~${ttnt} min` };
 }
 
@@ -306,15 +320,21 @@ class TrainPidsUI {
 
         if (elModePill && elModeText) {
             elModePill.classList.remove('is-live', 'is-sim', 'is-offline');
+            const stepText = state.stations.length > 0
+                ? `${state.nextIndex + 1}/${state.stations.length}`
+                : '';
             if (SETTINGS.mode === 'SIM') {
                 elModePill.classList.add('is-sim');
-                elModeText.textContent = state.simPaused ? 'SIM · PAUSED' : `SIM · ${SETTINGS.simSpeed}x`;
+                elModeText.textContent = state.simPaused ? `SIM · 暫停` : `SIM ${stepText}`;
+            } else if (state.terminated) {
+                elModePill.classList.add('is-live');
+                elModeText.textContent = `已抵終點`;
             } else if (state.liveConnected) {
                 elModePill.classList.add('is-live');
-                elModeText.textContent = state.apiSource === 'paxload-proxy' ? 'LIVE · PAX' : 'LIVE · GOV';
+                elModeText.textContent = `跟車中 · ${stepText}`;
             } else {
                 elModePill.classList.add('is-offline');
-                elModeText.textContent = 'LIVE · SYNC';
+                elModeText.textContent = `跟車同步 · ${stepText}`;
             }
         }
 
@@ -327,7 +347,7 @@ class TrainPidsUI {
         const routeName = splitBilingual(route.name);
         const nextName = splitBilingual(nextStation?.name);
         const doorInfo = getDoorOpenRelationship(state.route, nextStation?.initials, state.direction);
-        const etaInfo = formatEtaLabel(state.ttnt, state.phase);
+        const etaInfo = formatEtaLabel(state.ttnt, state.phase, state.remainingSec, state.terminated);
 
         const legendZh = document.getElementById('drm-legend-zh');
         const legendEn = document.getElementById('drm-legend-en');
@@ -503,7 +523,7 @@ class TrainPidsUI {
     renderArrivalScreen(state, route, nextStation, destStation) {
         const nextName = splitBilingual(nextStation?.name);
         const doorInfo = getDoorOpenRelationship(state.route, nextStation?.initials, state.direction);
-        const etaInfo = formatEtaLabel(state.ttnt, state.phase);
+        const etaInfo = formatEtaLabel(state.ttnt, state.phase, state.remainingSec, state.terminated);
         const isTerminus = state.nextIndex >= state.stations.length - 1 || nextStation?.initials === destStation?.initials;
 
         // Top subtle door-side caption (top-left of photo-1.jpg: "Please exit this side")

@@ -583,8 +583,65 @@ export function getInterchanges(routeCode, stationCode) {
     return list.filter(item => item.line !== routeCode);
 }
 
+/* Real-world HK MTR inter-station travel times (seconds, undirected pair key "A-B") */
+const SEGMENT_DURATION_OVERRIDES = {
+    'ADM-TST': 155,
+    'ADM-EXC': 115,
+    'EXC-HUH': 195,
+    'HUH-MKK': 170,
+    'MKK-KOT': 135,
+    'KOT-TAW': 260,
+    'TAW-SHT': 115,
+    'SHT-FOT': 125,
+    'SHT-RAC': 185,
+    'FOT-UNI': 225,
+    'RAC-UNI': 200,
+    'UNI-TAP': 330,
+    'TAP-TWO': 120,
+    'TWO-FAN': 260,
+    'FAN-SHS': 115,
+    'SHS-LOW': 250,
+    'SHS-LMC': 330,
+    'QUB-YAT': 210,
+    'YAT-TIK': 135,
+    'TIK-TKO': 105,
+    'TKO-LHP': 230,
+    'HOK-KOW': 170,
+    'KOW-OLY': 125,
+    'OLY-NAC': 115,
+    'NAC-LAK': 160,
+    'LAK-TSY': 190,
+    'TSY-SUN': 360,
+    'SUN-TUC': 340,
+    'KOW-TSY': 380,
+    'TSY-AIR': 660,
+    'AIR-AWE': 165,
+    'MEF-TWW': 260,
+    'TWW-KSR': 300,
+    'KSR-YUL': 215,
+    'TAW-HIK': 135,
+    'HIK-DIH': 220,
+    'ADM-OCP': 240,
+    'SUN-DIS': 210,
+    'PRE-MOK': 85,
+    'MOK-YMT': 90,
+    'CEN-ADM': 100
+};
+
+export function getSegmentDurationSec(routeCode, fromCode, toCode) {
+    if (fromCode && toCode) {
+        const direct = SEGMENT_DURATION_OVERRIDES[`${fromCode}-${toCode}`];
+        if (direct) return direct;
+        const reverse = SEGMENT_DURATION_OVERRIDES[`${toCode}-${fromCode}`];
+        if (reverse) return reverse;
+    }
+    return getRoute(routeCode)?.avgRunSeconds ?? 115;
+}
+
 /**
  * Returns the ordered station array for a given route, direction, destination, and via-route flag.
+ * Automatically slices the line to `destCode` when a real train operates as a short-turn service
+ * (e.g. EAL terminating at TAP/SHT/FOT/SHS, KTL terminating at HOM/KOB, TKL terminating at TIK/TKO).
  */
 export function getStationSequence(routeCode, direction = 'UP', destCode = null, viaRoute = '') {
     const route = getRoute(routeCode);
@@ -598,24 +655,28 @@ export function getStationSequence(routeCode, direction = 'UP', destCode = null,
                 : (isRac ? 'LOW_RAC' : 'LOW');
             seq = [...route.branches[branchKey]];
         } else {
-            // DOWN towards ADM: choose branch containing origin or default LOW
             const branchKey = isRac ? 'LOW_RAC' : 'LOW';
             seq = [...route.branches[branchKey]].reverse();
         }
-        return seq;
+    } else if (routeCode === 'TKL') {
+        if (direction === 'UP') {
+            seq = destCode === 'LHP' ? [...route.branches.LHP] : [...route.branches.POA];
+        } else {
+            seq = destCode === 'TIK' ? [...route.branches.TIK] : [...route.branches.POA].reverse();
+        }
+    } else if (direction === 'DOWN') {
+        seq = [...seq].reverse();
     }
 
-    if (routeCode === 'TKL') {
-        if (direction === 'UP') {
-            if (destCode === 'LHP') return [...route.branches.LHP];
-            return [...route.branches.POA];
-        } else {
-            if (destCode === 'TIK') return [...route.branches.TIK];
-            return [...route.branches.POA].reverse();
+    // Slice to actual short-turn terminus if destCode lies on this line
+    if (destCode) {
+        const destIdx = seq.indexOf(destCode);
+        if (destIdx > 0 && destIdx < seq.length - 1) {
+            seq = seq.slice(0, destIdx + 1);
         }
     }
 
-    return direction === 'DOWN' ? [...seq].reverse() : seq;
+    return seq;
 }
 
 /**
