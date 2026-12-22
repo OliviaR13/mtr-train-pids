@@ -568,21 +568,6 @@ html, body {
     white-space: nowrap;
 }
 
-.arrival-ic-cross-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: #0f1419;
-    color: var(--rtrain-yellow);
-    font-family: var(--font-zh);
-    font-size: clamp(0.74rem, 1.65vmin, 1.12rem);
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
 .arrival-ic-bar-etas {
     display: inline-flex;
     align-items: center;
@@ -735,16 +720,6 @@ html, body {
     border-radius: 999px;
     background: #e2e8f0;
     color: #334155;
-    white-space: nowrap;
-}
-
-.ic-cross-pill {
-    font-size: 0.76rem;
-    font-weight: 800;
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: #07233a;
-    color: #ffd000;
     white-space: nowrap;
 }
 

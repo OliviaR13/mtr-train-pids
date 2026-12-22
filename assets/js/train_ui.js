@@ -930,9 +930,6 @@ class TrainPidsUI {
                 const towardsEnText = activeSlide.towardsEn
                     ? `${activeSlide.en} (${activeSlide.towardsEn})`
                     : activeSlide.en;
-                const crossBadgeHtml = activeSlide.crossPlatform
-                    ? `<span class="arrival-ic-cross-badge">同月台</span>`
-                    : '';
 
                 let etasHtml = '';
                 if (!activeSlide.isLRT && activeSlide.trains.length > 0) {
@@ -960,7 +957,6 @@ class TrainPidsUI {
                             <span class="arrival-ic-bar-zh">轉乘 ${escapeHtml(activeSlide.zh)}${towardsZhHtml}</span>
                             <span class="arrival-ic-bar-en">${escapeHtml(towardsEnText)}</span>
                         </div>
-                        ${crossBadgeHtml}
                         ${etasHtml}
                     </div>
                 `;
@@ -995,10 +991,7 @@ class TrainPidsUI {
                 const icName = splitBilingual(ic.name);
                 const dirZh = ic.towardsZh ? `（${ic.towardsZh}）` : '';
                 const dirEn = ic.towardsEn ? ` · ${ic.towardsEn}` : '';
-                const badges = [
-                    ic.crossPlatform ? `<span class="ic-cross-pill">同月台轉乘 Cross-Platform</span>` : '',
-                    ic.walk ? `<span class="ic-walk-pill">步行轉乘 Walking</span>` : ''
-                ].filter(Boolean).join('');
+                const walkBadge = ic.walk ? `<span class="ic-walk-pill">步行轉乘 Walking</span>` : '';
                 let rowsHtml = '';
                 if (ic.isLRT) {
                     rowsHtml = `<div class="ic-train-item"><div class="ic-train-left"><span class="ic-train-dest-zh">可轉乘輕鐵路綫</span><span class="ic-train-dest-en">Interchange to Light Rail</span></div></div>`;
@@ -1030,7 +1023,7 @@ class TrainPidsUI {
                                 <span class="ic-line-name-zh">${escapeHtml(icName.zh + dirZh)}</span>
                                 <span class="ic-line-name-en">${escapeHtml(icName.en + dirEn)}</span>
                             </div>
-                            <div style="display:flex;gap:6px;flex-wrap:wrap">${badges}</div>
+                            ${walkBadge}
                         </div>
                         <div class="ic-train-list">${rowsHtml}</div>
                     </article>
