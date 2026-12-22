@@ -531,62 +531,25 @@ html, body {
     letter-spacing: -0.01em;
 }
 
-/* Compact live interchange strip when arriving at an interchange station */
-.arrival-ic-strip {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: clamp(6px, 1vw, 14px);
-    max-width: 96%;
-}
-
-.arrival-ic-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: clamp(4px, 0.7vh, 8px) clamp(10px, 1.3vw, 16px);
-    border-radius: 10px;
-    background: #ffffff;
-    border: 1.5px solid rgba(17, 22, 29, 0.1);
-    border-left: 6px solid var(--ic-color, #002b54);
+.exit-side-pill.plain-docked {
+    background: transparent;
     color: var(--rtrain-ink);
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+    box-shadow: none;
+    padding: clamp(2px, 0.4vh, 6px) 4px;
+    align-items: flex-start;
+    text-align: left;
 }
 
-.arrival-ic-line {
-    font-family: var(--font-zh);
-    font-weight: 800;
-    font-size: clamp(0.8rem, 1.65vmin, 1.15rem);
-    white-space: nowrap;
+.exit-side-pill.plain-docked .exit-pill-zh {
+    font-size: clamp(0.8rem, 1.8vmin, 1.28rem);
 }
 
-.arrival-ic-etas {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: clamp(0.74rem, 1.45vmin, 1rem);
-    font-weight: 700;
-    color: #1e3a5f;
+.exit-side-pill.plain-docked .exit-pill-en {
+    font-size: clamp(0.58rem, 1.05vmin, 0.82rem);
+    opacity: 0.88;
 }
 
-.arrival-ic-eta-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: rgba(0, 43, 84, 0.07);
-    white-space: nowrap;
-}
-
-.arrival-ic-eta-time {
-    font-family: var(--font-en);
-    font-weight: 800;
-    color: var(--mtr-navy);
-}
-
-/* Authentic Yellow Bottom Strip (#ffd000) — Mind the Gap / Stand Back From Doors! */
+/* Authentic Yellow Bottom Strip (#ffd000) — cycles with Dark Navy Interchange Strip at interchange stations! */
 .arrival-yellow-strip {
     flex: 0 0 clamp(58px, 28%, 152px);
     width: 100%;
@@ -596,10 +559,73 @@ html, body {
     align-items: center;
     justify-content: space-between;
     gap: clamp(12px, 2.2vw, 32px);
+    transition: background-color 0.25s ease;
 }
 
 .arrival-yellow-strip.no-icons {
     justify-content: center;
+}
+
+.arrival-yellow-strip.is-interchange {
+    background: var(--rtrain-navy-bar);
+    color: #ffffff;
+    justify-content: center;
+    gap: clamp(14px, 2vw, 28px);
+}
+
+.arrival-ic-bar-main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: clamp(12px, 1.8vw, 24px);
+}
+
+.arrival-ic-bar-name {
+    display: inline-flex;
+    align-items: baseline;
+    gap: clamp(8px, 1.2vw, 16px);
+}
+
+.arrival-ic-bar-zh {
+    font-family: var(--font-zh);
+    font-size: clamp(1.3rem, 4.4vmin, 3.1rem);
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: 0.03em;
+}
+
+.arrival-ic-bar-en {
+    font-family: var(--font-en);
+    font-size: clamp(1rem, 3vmin, 2.15rem);
+    font-weight: 700;
+    color: #e2e8f0;
+}
+
+.arrival-ic-bar-etas {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.arrival-ic-bar-eta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    font-size: clamp(0.84rem, 1.85vmin, 1.28rem);
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+}
+
+.arrival-ic-bar-eta-time {
+    font-family: var(--font-en);
+    font-weight: 800;
+    color: #fde047;
 }
 
 .gap-icon-svg {

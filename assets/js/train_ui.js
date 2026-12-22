@@ -817,17 +817,29 @@ class TrainPidsUI {
     /**
      * Renders the iconic R-Train / Q-Train Station Arrival & Mind-the-Gap / Doors-Closing Screen
      * (pixel-faithful to photo-1.jpg AND the uploaded R-Train video!)
+     * Upper stage shows ONLY the clean bilingual station name; at interchange stations,
+     * the bottom strip cycles between the yellow Mind-the-Gap bar and the dark-navy Interchange bar.
      */
     renderArrivalScreen(state, route, nextStation, destStation) {
         const nextName = splitBilingual(nextStation?.name);
         const doorInfo = getDoorOpenRelationship(state.route, nextStation?.initials, state.direction);
         const etaInfo = formatEtaLabel(state.ttnt, state.phase, state.remainingSec, state.terminated);
         const isDeparting = state.phase === JourneyPhase.DEPARTING;
+        const isDockedThisSide = state.phase === JourneyPhase.DOCKED && doorInfo.isThisSide;
 
-        // Top-left Green/Yellow Exit-Side pill (hidden during Doors Closing, matching video 00:02:30!)
+        // Top-left Exit-Side pill:
+        // - Approaching: Green (this side) / Yellow (opposite side) capsule
+        // - Docked on this side: clean text-only "請由此門落車 Please exit this side" (matching video & photo-1.jpg!)
+        // - Departing / doors closing: hidden
         const exitPill = document.getElementById('arrival-exit-pill');
         if (exitPill) {
-            exitPill.className = `exit-side-pill ${doorInfo.isThisSide ? 'this-side' : 'opposite-side'}${isDeparting ? ' is-hidden' : ''}`;
+            const cls = [
+                'exit-side-pill',
+                doorInfo.isThisSide ? 'this-side' : 'opposite-side',
+                isDockedThisSide ? 'plain-docked' : '',
+                isDeparting ? 'is-hidden' : ''
+            ].filter(Boolean).join(' ');
+            exitPill.className = cls;
             exitPill.innerHTML = `
                 <span class="exit-pill-zh">${escapeHtml(doorInfo.zh)}</span>
                 <span class="exit-pill-en">${escapeHtml(doorInfo.en)}</span>
@@ -840,7 +852,7 @@ class TrainPidsUI {
             topRight.textContent = [platText, `${etaInfo.zh}`].filter(Boolean).join(' · ');
         }
 
-        // Center hero: `金鐘 ○ Admiralty` / `會展 ○ Exhibition Centre` / `落馬洲 ○ Lok Ma Chau`
+        // Center hero: pure clean `金鐘 ○ Admiralty` / `九龍塘 ○ Kowloon Tong` / `落馬洲 ○ Lok Ma Chau`
         const heroZh = document.getElementById('arrival-hero-zh');
         const heroCircle = document.getElementById('arrival-hero-circle');
         const heroEn = document.getElementById('arrival-hero-en');
@@ -857,47 +869,11 @@ class TrainPidsUI {
             // DOCKED => crisp white hollow circle `○`!
         }
 
-        // Live interchange chips beneath station hero (when arriving at an interchange station)
-        const icStrip = document.getElementById('arrival-ic-strip');
-        if (icStrip) {
-            if (!SETTINGS.showInterchangeEta || !state.interchangeSchedules || state.interchangeSchedules.length === 0) {
-                icStrip.innerHTML = '';
-                icStrip.style.display = 'none';
-            } else {
-                icStrip.style.display = 'flex';
-                icStrip.innerHTML = state.interchangeSchedules.slice(0, 3).map((ic) => {
-                    const icName = splitBilingual(ic.name);
-                    let trainsHtml = '';
-                    if (ic.isLRT) {
-                        trainsHtml = `<span class="arrival-ic-eta-pill">轉乘輕鐵 Light Rail</span>`;
-                    } else if (ic.trains && ic.trains.length > 0) {
-                        trainsHtml = ic.trains.slice(0, 2).map((t) => {
-                            const dName = splitBilingual(t.destStation?.name || t.dest);
-                            return `
-                                <span class="arrival-ic-eta-pill">
-                                    <span>往${escapeHtml(dName.zh)}</span>
-                                    <span class="arrival-ic-eta-time">${escapeHtml(formatInterchangeEta(t))}</span>
-                                </span>
-                            `;
-                        }).join('');
-                    } else {
-                        trainsHtml = `<span class="arrival-ic-eta-pill">轉乘 Interchange</span>`;
-                    }
-                    return `
-                        <div class="arrival-ic-chip" style="--ic-color:${ic.color}">
-                            <span class="arrival-ic-line">${escapeHtml(icName.zh)}</span>
-                            <div class="arrival-ic-etas">${trainsHtml}</div>
-                        </div>
-                    `;
-                }).join('');
-            }
-        }
-
-        // Bottom iconic #ffd000 yellow safety strip
+        // Bottom strip slot (Mind the Gap <-> Interchange Prompt <-> Stand back from train doors)
         const strip = document.getElementById('arrival-yellow-strip');
         if (strip) {
             if (isDeparting) {
-                // Exact video match (00:02:30 / 00:09:00): solid yellow strip without gap icons
+                // Doors closing: solid yellow strip without gap icons
                 strip.className = 'arrival-yellow-strip no-icons';
                 strip.innerHTML = `
                     <div class="arrival-strip-text">
@@ -905,8 +881,67 @@ class TrainPidsUI {
                         <span class="arrival-strip-en">Please stand back from the train doors</span>
                     </div>
                 `;
+                return;
+            }
+
+            // Build bottom-strip rotation: Mind the Gap + each connecting interchange line (if any)
+            const interchanges = getInterchanges(state.route, nextStation?.initials);
+            const bottomSlides = [{ type: 'gap' }];
+
+            if (interchanges.length > 0) {
+                for (const ic of interchanges) {
+                    const icRoute = ic.isLRT ? { name: '輕鐵|Light Rail', color: '#d3a809' } : getRoute(ic.line);
+                    const icNames = splitBilingual(icRoute.name);
+                    const liveSched = state.interchangeSchedules?.find(s => s.line === ic.line);
+                    bottomSlides.push({
+                        type: 'interchange',
+                        color: icRoute.color,
+                        zh: icNames.zh,
+                        en: icNames.en,
+                        isLRT: Boolean(ic.isLRT),
+                        trains: SETTINGS.showInterchangeEta ? (liveSched?.trains ?? []) : []
+                    });
+                }
+            }
+
+            // Rotate every 4.5s in the bottom strip slot
+            const activeSlide = bottomSlides[Math.floor(Date.now() / 4500) % bottomSlides.length];
+
+            if (activeSlide.type === 'interchange') {
+                let etasHtml = '';
+                if (!activeSlide.isLRT && activeSlide.trains.length > 0) {
+                    etasHtml = `
+                        <div class="arrival-ic-bar-etas">
+                            ${activeSlide.trains.slice(0, 2).map((t) => {
+                                const dName = splitBilingual(t.destStation?.name || t.dest);
+                                return `
+                                    <span class="arrival-ic-bar-eta-pill">
+                                        <span>往${escapeHtml(dName.zh)}</span>
+                                        <span class="arrival-ic-bar-eta-time">${escapeHtml(formatInterchangeEta(t))}</span>
+                                    </span>
+                                `;
+                            }).join('')}
+                        </div>
+                    `;
+                }
+
+                strip.className = 'arrival-yellow-strip is-interchange';
+                strip.innerHTML = `
+                    <div class="arrival-ic-bar-main">
+                        <span class="ticker-ic-symbol" style="--ic-color:${activeSlide.color}">
+                            <span class="ticker-ic-pill-w"></span>
+                            <span class="ticker-ic-bar"></span>
+                            <span class="ticker-ic-pill-y"></span>
+                        </span>
+                        <div class="arrival-ic-bar-name">
+                            <span class="arrival-ic-bar-zh">${escapeHtml(activeSlide.zh)}</span>
+                            <span class="arrival-ic-bar-en">${escapeHtml(activeSlide.en)}</span>
+                        </div>
+                        ${etasHtml}
+                    </div>
+                `;
             } else {
-                // Exact video & photo-1.jpg match: two circular Mind-the-Gap icons flanking bilingual text
+                // Iconic yellow Mind-the-Gap bar with left & right circular red-ringed icons
                 strip.className = 'arrival-yellow-strip';
                 strip.innerHTML = `
                     ${renderMindGapIconSvg(false)}
