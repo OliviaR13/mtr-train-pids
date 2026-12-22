@@ -506,7 +506,48 @@ export function getDoorSide(routeCode, stationCode, direction) {
     return custom || 'RIGHT';
 }
 
-/* Official-style in-train safety & operational messages */
+/*
+ * Official HK MTR Gap Black Spots & Mind-the-Gap approaching announcement stations
+ * Verified against hkrail.fandom.com/wiki/空隙黑點 and real R-Train LCD video frames:
+ * - KTL: MOK, KWT, plus PRE (DOWN towards Whampoa)
+ * - TWL: ADM, TST, MOK, PRE, LAK
+ * - ISL: ADM, WAC, CAB
+ * - TKL: HAH, plus TIK (DOWN towards North Point)
+ * - SIL: ADM, OCP
+ * - EAL: MKK, KOT, TAW, SHT, UNI, LOW (MKK/KOT/UNI/LOW are the 4 major gap + platform-level-difference stations)
+ * - TML: TSH
+ */
+export const GAP_BLACK_SPOTS = {
+    KTL: { ALL: ['MOK', 'KWT'], DOWN: ['PRE'] },
+    TWL: { ALL: ['ADM', 'TST', 'MOK', 'PRE', 'LAK'] },
+    ISL: { ALL: ['ADM', 'WAC', 'CAB'] },
+    TKL: { ALL: ['HAH'], DOWN: ['TIK'] },
+    SIL: { ALL: ['ADM', 'OCP'] },
+    EAL: { ALL: ['MKK', 'KOT', 'TAW', 'SHT', 'UNI', 'LOW'] },
+    TML: { ALL: ['TSH'] }
+};
+
+export const EAL_LEVEL_DIFF_STATIONS = new Set(['MKK', 'KOT', 'UNI', 'LOW']);
+
+export function isGapBlackSpot(routeCode, direction, stationCode) {
+    const entry = GAP_BLACK_SPOTS[routeCode];
+    if (!entry || !stationCode) return false;
+    if (entry.ALL?.includes(stationCode)) return true;
+    if (entry[direction]?.includes(stationCode)) return true;
+    return false;
+}
+
+export function isStandardTerminus(routeCode, direction, destCode) {
+    const route = getRoute(routeCode);
+    if (!route || !destCode) return true;
+    const dirStr = direction === 'DOWN' ? route.directionInfo[1] : route.directionInfo[0];
+    const standardDests = (dirStr || '').split(';').filter(Boolean);
+    return standardDests.includes(destCode);
+}
+
+/* Official HK MTR in-train safety, courtesy, route-specific & operational messages
+ * Verified verbatim against MTR R-Train / Q-Train LCDs, official PA recordings,
+ * hkrail.fandom.com/wiki/報站系統, hkrail.fandom.com/wiki/空隙黑點, and mtr.com.hk */
 export const TRAIN_SPECIAL_MESSAGES = [
     {
         id: 'NONE',
@@ -524,7 +565,13 @@ export const TRAIN_SPECIAL_MESSAGES = [
         id: 'MIND_GAP',
         zh: '請小心月台空隙',
         en: 'Please mind the gap',
-        tone: 'blue'
+        tone: 'amber'
+    },
+    {
+        id: 'MIND_GAP_LEVEL',
+        zh: '請小心空隙，並留意車廂與月台地面的高低',
+        en: 'Please mind the gap and be aware of the difference in levels between the train and the platform',
+        tone: 'amber'
     },
     {
         id: 'HOLD_HANDRAIL',
@@ -534,8 +581,8 @@ export const TRAIN_SPECIAL_MESSAGES = [
     },
     {
         id: 'MOVE_INSIDE',
-        zh: '請盡量行入車廂中間',
-        en: 'Please move inside the compartment',
+        zh: '乘客請盡量行入車廂中間，多謝合作',
+        en: 'Please move into the centre of the train. Thank you.',
         tone: 'blue'
     },
     {
@@ -546,20 +593,80 @@ export const TRAIN_SPECIAL_MESSAGES = [
     },
     {
         id: 'PRIORITY_SEAT',
-        zh: '請讓座予有需要人士',
-        en: 'Please offer your seat to anyone in need',
+        zh: '請讓座予長者或有需要人士，多謝合作',
+        en: 'Please offer your seat to the elderly or those in need. Thank you.',
         tone: 'blue'
     },
     {
+        id: 'NO_EATING',
+        zh: '入閘後及車廂內嚴禁飲食',
+        en: 'Eating or drinking is not allowed on trains or in the paid areas of stations',
+        tone: 'blue'
+    },
+    {
+        id: 'DO_NOT_LEAN',
+        zh: '請勿倚靠車門及扶手',
+        en: 'Please do not lean against the train doors or handrails',
+        tone: 'blue'
+    },
+    {
+        id: 'LOWER_VOLUME',
+        zh: '請調低說話及手提電話的聲量',
+        en: 'Please lower your voice and mobile phone volume',
+        tone: 'blue'
+    },
+    {
+        id: 'FIRST_CLASS',
+        zh: '頭等車廂 — 進入前須於頭等核准器拍卡確認或持有效頭等車票',
+        en: 'First Class — Please validate your card at the First Class Processor or hold a valid First Class ticket before entering',
+        tone: 'amber'
+    },
+    {
+        id: 'EAL_VIA_RAC',
+        zh: '本班列車將途經馬場，不停火炭。往火炭的乘客，請轉乘其他列車',
+        en: 'This train will travel via Racecourse and will not stop at Fo Tan. Passengers for Fo Tan, please change trains.',
+        tone: 'amber'
+    },
+    {
+        id: 'EAL_BORDER_BRANCH',
+        zh: '往羅湖或落馬洲的乘客，請留意本班列車的終點站，如有需要請在上水轉車',
+        en: 'Passengers going to Lo Wu or Lok Ma Chau, should check the destination of this train and if necessary change trains at Sheung Shui',
+        tone: 'amber'
+    },
+    {
         id: 'TRANSFER_LHP',
-        zh: '往康城乘客請於將軍澳站轉車',
-        en: 'Passengers for LOHAS Park please interchange at Tseung Kwan O',
+        zh: '本班列車以寶琳為終點站。往康城的乘客，請在將軍澳站轉車',
+        en: 'This train will stop service at Po Lam. Passengers for LOHAS Park should change trains at Tseung Kwan O.',
+        tone: 'amber'
+    },
+    {
+        id: 'TRANSFER_POA',
+        zh: '本班列車以康城為終點站。往坑口或寶琳的乘客，請在將軍澳站轉車',
+        en: 'This train will stop service at LOHAS Park. Passengers for Hang Hau or Po Lam should change trains at Tseung Kwan O.',
+        tone: 'amber'
+    },
+    {
+        id: 'KTL_SHORT_HOM',
+        zh: '本班列車以何文田為終點站。往黃埔的乘客，請在何文田站轉乘下一班車',
+        en: 'This train will stop service at Ho Man Tin. Passengers for Whampoa should change to the next train at Ho Man Tin.',
+        tone: 'amber'
+    },
+    {
+        id: 'NOT_IN_SERVICE',
+        zh: '本班列車不會載客，請等候下一班車',
+        en: 'This train will not carry passengers. Please wait for the next train.',
         tone: 'amber'
     },
     {
         id: 'TERMINATING',
         zh: '本班列車以此站為終點站，請所有乘客落車',
-        en: 'This train terminates here. Please exit the train.',
+        en: 'This train terminates here. Please exit from the train.',
+        tone: 'amber'
+    },
+    {
+        id: 'SERVICE_DELAY',
+        zh: '列車服務受阻，行車時間預計需要額外時間，不便之處，敬請原諒',
+        en: 'Train service is disrupted. Please allow extra travelling time. We apologise for the inconvenience.',
         tone: 'amber'
     },
     {
@@ -764,19 +871,30 @@ export function getStationSequence(routeCode, direction = 'UP', destCode = null,
  */
 export function getSelectableStations(routeCode, direction = 'UP', branchDest = null) {
     const route = getRoute(routeCode);
+    let list;
     if (routeCode === 'EAL') {
         if (branchDest === 'LMC') {
-            return direction === 'DOWN' ? [...route.branches.LMC].reverse() : [...route.branches.LMC];
+            list = direction === 'DOWN' ? [...route.branches.LMC].reverse() : [...route.branches.LMC];
+        } else {
+            list = direction === 'DOWN' ? [...route.branches.LOW].reverse() : [...route.branches.LOW];
         }
-        return direction === 'DOWN' ? [...route.branches.LOW].reverse() : [...route.branches.LOW];
-    }
-    if (routeCode === 'TKL') {
+    } else if (routeCode === 'TKL') {
         if (branchDest === 'LHP') {
-            return direction === 'DOWN' ? [...route.branches.LHP].reverse() : [...route.branches.LHP];
+            list = direction === 'DOWN' ? [...route.branches.LHP].reverse() : [...route.branches.LHP];
+        } else {
+            list = direction === 'DOWN' ? [...route.branches.POA].reverse() : [...route.branches.POA];
         }
-        return direction === 'DOWN' ? [...route.branches.POA].reverse() : [...route.branches.POA];
+    } else {
+        list = direction === 'DOWN' ? [...route.stationsUp].reverse() : [...route.stationsUp];
     }
-    return direction === 'DOWN' ? [...route.stationsUp].reverse() : [...route.stationsUp];
+
+    if (branchDest) {
+        const idx = list.indexOf(branchDest);
+        if (idx > 0 && idx < list.length - 1) {
+            list = list.slice(0, idx + 1);
+        }
+    }
+    return list;
 }
 
 export function getDefaultDestForDirection(routeCode, direction = 'UP') {

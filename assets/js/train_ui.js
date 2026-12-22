@@ -10,7 +10,9 @@ import {
     getDoorSide,
     getInterchanges,
     getRoute,
-    getStation
+    getStation,
+    isGapBlackSpot,
+    isStandardTerminus
 } from './static/data.js';
 import { fetchWeatherData } from './weather_controller.js';
 
@@ -637,6 +639,128 @@ function buildDrmSvgContent(state, route, isZoomMode) {
 }
 
 /**
+ * Returns a contextual MTR route/train operational notice for the approaching station, if any.
+ * Verified verbatim against MTR R-Train / Q-Train LCDs, official PA recordings, and hkrail.fandom.com.
+ */
+function buildOperationalNotice(state, route, nextStation) {
+    const nextCode = nextStation?.initials;
+    if (!nextCode) return null;
+
+    const isTerminus = state.nextIndex >= state.stations.length - 1;
+    const destCode = state.destCode || state.stations[state.stations.length - 1];
+    const destNames = splitBilingual(getStation(destCode)?.name || destCode);
+    const nextNames = splitBilingual(nextStation?.name || nextCode);
+    const routeNames = splitBilingual(route.name);
+    const stdTerminus = isStandardTerminus(state.route, state.direction, destCode);
+    const stopsLeft = (state.stations.length - 1) - state.nextIndex;
+
+    // 1. Terminus arrival (short-turn vs standard line terminus)
+    if (isTerminus) {
+        if (state.route === 'KTL' && destCode === 'HOM') {
+            return {
+                zh: '何文田，本班列車已抵達終點站。往黃埔的乘客，請轉乘下一班車',
+                en: 'Ho Man Tin, this train now stops service. Passengers for Whampoa, please change to the next train.'
+            };
+        }
+        if (state.route === 'EAL' && destCode === 'SHS') {
+            return {
+                zh: '上水，本班列車已抵達終點站。往羅湖或落馬洲的乘客，請在上水站轉車',
+                en: 'Sheung Shui, this train now stops service. Please change trains at Sheung Shui for Lo Wu or Lok Ma Chau.'
+            };
+        }
+        if (!stdTerminus) {
+            return {
+                zh: `${nextNames.zh}，本班列車已抵達終點站，請所有乘客落車並轉乘下一班車`,
+                en: `${nextNames.en}, this train now stops service. Please exit from the train and change to the next train.`
+            };
+        }
+        return {
+            zh: `這是${routeNames.zh}的終點站，多謝乘搭港鐵，請所有乘客落車`,
+            en: `End of the ${routeNames.en}. Thank you for travelling on the MTR. Please exit from the train.`
+        };
+    }
+
+    // 2. EAL via Racecourse (skipping Fo Tan)
+    if (state.route === 'EAL' && state.viaRoute === 'RAC' && ['SHT', 'RAC', 'UNI'].includes(nextCode)) {
+        if (state.direction === 'UP') {
+            return {
+                zh: '本班列車將途經馬場，不停火炭。往火炭的乘客，請在沙田或大學轉車',
+                en: 'This train will travel via Racecourse and will not stop at Fo Tan. Please change trains at Sha Tin or University for Fo Tan.'
+            };
+        }
+        return {
+            zh: '本班列車將途經馬場，不停火炭。往火炭的乘客，請在大學或沙田轉車',
+            en: 'This train will travel via Racecourse and will not stop at Fo Tan. Please change trains at University or Sha Tin for Fo Tan.'
+        };
+    }
+
+    // 3. EAL UP Sheung Shui short-turn & Lo Wu / Lok Ma Chau branch notices
+    if (state.route === 'EAL' && state.direction === 'UP') {
+        if (destCode === 'SHS' && ['TAP', 'TWO', 'FAN'].includes(nextCode)) {
+            return {
+                zh: '本班列車以上水為終點站。往羅湖或落馬洲的乘客，請在上水站轉車',
+                en: 'This train will stop service at Sheung Shui. Please change trains at Sheung Shui for Lo Wu or Lok Ma Chau.'
+            };
+        }
+        if ((destCode === 'LOW' || destCode === 'LMC') && (nextCode === 'FAN' || nextCode === 'SHS')) {
+            // Exact verbatim text from R-Train overhead LCD video (00:02:03 - 00:02:44)
+            return {
+                zh: '往羅湖或落馬洲的乘客，請留意本班列車的終點站，如有需要請在上水轉車',
+                en: 'Passengers going to Lo Wu or Lok Ma Chau, should check the destination of this train and if necessary change trains at Sheung Shui'
+            };
+        }
+    }
+
+    // 4. TKL UP Po Lam / LOHAS Park / Tseung Kwan O branch notices
+    if (state.route === 'TKL' && state.direction === 'UP' && ['YAT', 'TIK', 'TKO'].includes(nextCode)) {
+        if (destCode === 'POA') {
+            return {
+                zh: '本班列車以寶琳為終點站。往康城的乘客，請在將軍澳站轉車',
+                en: 'This train will stop service at Po Lam. Passengers for LOHAS Park should change trains at Tseung Kwan O.'
+            };
+        }
+        if (destCode === 'LHP') {
+            return {
+                zh: '本班列車以康城為終點站。往坑口或寶琳的乘客，請在將軍澳站轉車',
+                en: 'This train will stop service at LOHAS Park. Passengers for Hang Hau or Po Lam should change trains at Tseung Kwan O.'
+            };
+        }
+        if (destCode === 'TKO' || destCode === 'TIK') {
+            return {
+                zh: `本班列車以${destNames.zh}為終點站。往康城、坑口或寶琳的乘客，請在${destNames.zh}站轉車`,
+                en: `This train will stop service at ${destNames.en}. Passengers for LOHAS Park, Hang Hau or Po Lam should change trains at ${destNames.en}.`
+            };
+        }
+    }
+
+    // 5. KTL DOWN Ho Man Tin short-turn (verbatim from hkrail.fandom.com/wiki/報站系統)
+    if (state.route === 'KTL' && state.direction === 'DOWN' && destCode === 'HOM' && ['YAT', 'LAT', 'SKM', 'PRE', 'MOK', 'YMT'].includes(nextCode)) {
+        return {
+            zh: '本班列車以何文田為終點站。往黃埔的乘客，請在何文田站轉乘下一班車',
+            en: 'This train will stop service at Ho Man Tin. Passengers for Whampoa should change to the next train at Ho Man Tin.'
+        };
+    }
+
+    // 6. General short-turn service reminder (within 2 stops of short-turn terminus)
+    if (!stdTerminus && stopsLeft <= 2) {
+        return {
+            zh: `本班列車以${destNames.zh}為終點站，往前方各站的乘客請在${destNames.zh}站轉乘下一班車`,
+            en: `This train will stop service at ${destNames.en}. Passengers continuing onwards should change to the next train at ${destNames.en}.`
+        };
+    }
+
+    // 7. Live service delay notice
+    if (state.isDelay) {
+        return {
+            zh: '列車服務受阻，行車時間預計需要額外時間，不便之處，敬請原諒',
+            en: 'Train service is disrupted. Please allow extra travelling time. We apologise for the inconvenience.'
+        };
+    }
+
+    return null;
+}
+
+/**
  * Builds approaching-only messages for the authentic dark navy bottom bar (#07233a) on DRM.
  * NEVER shown during cruising (CRUISING) and NEVER shows Mind-the-Gap while cruising!
  */
@@ -644,20 +768,12 @@ function buildNavyTickerSlides(state, route, nextStation) {
     const slides = [];
     const nextCode = nextStation?.initials;
     const isTerminus = state.nextIndex >= state.stations.length - 1;
+    const destCode = state.destCode || state.stations[state.stations.length - 1];
+    const nextNames = splitBilingual(nextStation?.name || nextCode);
     const routeNames = splitBilingual(route.name);
+    const stdTerminus = isStandardTerminus(state.route, state.direction, destCode);
 
-    // 1. Terminus approach sequence (exact match to video 00:09:25 - 00:10:05)
-    if (isTerminus) {
-        slides.push({ type: 'text', text: `這是${routeNames.zh}的終點站`, isEn: false });
-        slides.push({ type: 'text', text: `End of the ${routeNames.en}`, isEn: true });
-        slides.push({ type: 'text', text: '多謝乘搭港鐵', isEn: false });
-        slides.push({ type: 'text', text: 'Thank you for travelling on the MTR', isEn: true });
-        slides.push({ type: 'text', text: '請落車', isEn: false });
-        slides.push({ type: 'text', text: 'Please exit from the train', isEn: true });
-        return slides;
-    }
-
-    // 2. Directional interchange approach slides ([white vertical capsule]—color—[flashing circle] 觀塘綫 (往調景嶺) / Kwun Tong Line (To Tiu Keng Leng))
+    // 1. Directional interchange approach slides ([white vertical capsule]—color—[flashing circle] 觀塘綫（往調景嶺）)
     const interchanges = getDirectionalInterchanges(state.route, state.direction, nextCode);
     for (const ic of interchanges) {
         const icRoute = ic.isLRT ? { name: '輕鐵|Light Rail', color: '#d3a809' } : getRoute(ic.line);
@@ -668,22 +784,68 @@ function buildNavyTickerSlides(state, route, nextStation) {
         slides.push({ type: 'interchange', color: icRoute.color, text: enText, isEn: true });
     }
 
-    // 3. EAL Fanling / Sheung Shui branch notice (exact match to video 00:08:03 - 00:08:45)
-    if (state.route === 'EAL' && state.direction === 'UP' && (nextCode === 'FAN' || nextCode === 'SHS')) {
+    // 2. Terminus approach sequence (short-turn vs standard line terminus; matches R-Train video & hkrail.fandom.com)
+    if (isTerminus) {
+        if (state.route === 'KTL' && destCode === 'HOM') {
+            slides.push({ type: 'text', text: '何文田，本班列車已抵達終點站', isEn: false });
+            slides.push({ type: 'text', text: 'Ho Man Tin, this train now stops service', isEn: true });
+            slides.push({ type: 'text', text: '往黃埔的乘客，請轉乘下一班車', isEn: false });
+            slides.push({ type: 'text', text: 'Passengers for Whampoa, please change to the next train', isEn: true });
+            slides.push({ type: 'text', text: '請所有乘客落車', isEn: false });
+            slides.push({ type: 'text', text: 'Please exit from the train', isEn: true });
+            return slides;
+        }
+        if (state.route === 'EAL' && destCode === 'SHS') {
+            slides.push({ type: 'text', text: '上水，本班列車已抵達終點站', isEn: false });
+            slides.push({ type: 'text', text: 'Sheung Shui, this train now stops service', isEn: true });
+            slides.push({ type: 'text', text: '往羅湖或落馬洲的乘客，請在上水站轉車', isEn: false });
+            slides.push({ type: 'text', text: 'Please change trains at Sheung Shui for Lo Wu or Lok Ma Chau', isEn: true });
+            slides.push({ type: 'text', text: '請所有乘客落車', isEn: false });
+            slides.push({ type: 'text', text: 'Please exit from the train', isEn: true });
+            return slides;
+        }
+        if (!stdTerminus) {
+            slides.push({ type: 'text', text: `${nextNames.zh}，本班列車已抵達終點站`, isEn: false });
+            slides.push({ type: 'text', text: `${nextNames.en}, this train now stops service`, isEn: true });
+            slides.push({ type: 'text', text: '請所有乘客落車，並轉乘下一班車', isEn: false });
+            slides.push({ type: 'text', text: 'Please exit from the train and change to the next train', isEn: true });
+            slides.push({ type: 'text', text: '多謝乘搭港鐵', isEn: false });
+            slides.push({ type: 'text', text: 'Thank you for travelling on the MTR', isEn: true });
+            return slides;
+        }
+
+        slides.push({ type: 'text', text: `這是${routeNames.zh}的終點站`, isEn: false });
+        slides.push({ type: 'text', text: `End of the ${routeNames.en}`, isEn: true });
+        if ((state.route === 'EAL' && (nextCode === 'LOW' || nextCode === 'LMC')) || (state.route === 'AEL' && (nextCode === 'AIR' || nextCode === 'AWE'))) {
+            slides.push({ type: 'text', text: '請不要忘記帶走您的行李', isEn: false });
+            slides.push({ type: 'text', text: 'Please remember to take your belongings', isEn: true });
+        }
+        slides.push({ type: 'text', text: '多謝乘搭港鐵', isEn: false });
+        slides.push({ type: 'text', text: 'Thank you for travelling on the MTR', isEn: true });
+        slides.push({ type: 'text', text: '請所有乘客落車', isEn: false });
+        slides.push({ type: 'text', text: 'Please exit from the train', isEn: true });
+        return slides;
+    }
+
+    // 3. Route / branch / short-turn / Racecourse / delay operational notice
+    const opNotice = buildOperationalNotice(state, route, nextStation);
+    if (opNotice) {
+        slides.push({ type: 'bilingual-stack', zh: opNotice.zh, en: opNotice.en });
+    }
+
+    // 4. EAL First Class car reminder when passenger is riding inside First Class car
+    if (state.route === 'EAL' && state.firstClassCar != null && SETTINGS.carNumber === state.firstClassCar) {
         slides.push({
             type: 'bilingual-stack',
-            zh: '往羅湖或落馬洲的乘客，請留意本班列車的終點站，如有需要請在上水轉車',
-            en: 'Passengers going to Lo Wu or Lok Ma Chau, should check the destination of this train and if necessary change trains at Sheung Shui'
+            zh: '頭等車廂 — 進入前請於頭等核准器拍卡確認或持有效頭等車票',
+            en: 'First Class — Please validate your card at the First Class Processor or hold a valid First Class ticket'
         });
     }
 
-    // 4. TKL Tseung Kwan O branch notice
-    if (state.route === 'TKL' && state.direction === 'UP' && (nextCode === 'TIK' || nextCode === 'TKO')) {
-        slides.push({
-            type: 'bilingual-stack',
-            zh: '往康城或寶琳的乘客，請留意本班列車的終點站，如有需要請在將軍澳轉車',
-            en: 'Passengers going to LOHAS Park or Po Lam, please check train destination and interchange at Tseung Kwan O if necessary'
-        });
+    // 5. Authentic Gap Black Spot approaching prompt (matches R-Train video at MKK, KOT, TAW, SHT, UNI, LOW & hkrail list)
+    if (isGapBlackSpot(state.route, state.direction, nextCode)) {
+        slides.push({ type: 'text', text: '請小心月台空隙', isEn: false });
+        slides.push({ type: 'text', text: 'Please mind the gap', isEn: true });
     }
 
     return slides;
@@ -931,8 +1093,8 @@ class TrainPidsUI {
                     } else if (slide.type === 'bilingual-stack') {
                         centerEl.innerHTML = `
                             <div class="ticker-main-text is-bilingual-stack">
-                                <span>${escapeHtml(slide.zh)}</span>
-                                <span>${escapeHtml(slide.en)}</span>
+                                <span class="ticker-stack-zh">${escapeHtml(slide.zh)}</span>
+                                <span class="ticker-stack-en">${escapeHtml(slide.en)}</span>
                             </div>
                         `;
                     } else {
@@ -948,7 +1110,7 @@ class TrainPidsUI {
      * (pixel-faithful to photo-1.jpg AND the uploaded R-Train video!)
      * - Upper 70%: pure #e5e5e5 with top-left exit pill + giant `站名 ○ Station Name`
      * - Lower 30%: ALWAYS yellow (#ffd000) bottom strip with crisp black ink;
-     *   at interchange stations, cycles directly on that yellow strip between Mind-the-Gap and Interchange prompt.
+     *   cycles directly on that yellow strip between Mind-the-Gap, Interchange prompts, and operational notices.
      */
     renderArrivalScreen(state, route, nextStation, destStation) {
         const nextName = splitBilingual(nextStation?.name);
@@ -1005,7 +1167,7 @@ class TrainPidsUI {
                 return;
             }
 
-            // Build yellow-strip rotation: Mind the Gap + each active directional connecting line (if any)
+            // Build yellow-strip rotation: Mind the Gap + directional interchanges + operational notice (if any)
             const interchanges = getDirectionalInterchanges(state.route, state.direction, nextStation?.initials);
             const bottomSlides = [{ type: 'gap' }];
 
@@ -1026,6 +1188,15 @@ class TrainPidsUI {
                         trains: SETTINGS.showInterchangeEta ? (liveSched?.trains ?? []) : []
                     });
                 }
+            }
+
+            const opNotice = buildOperationalNotice(state, route, nextStation);
+            if (opNotice) {
+                bottomSlides.push({
+                    type: 'notice',
+                    zh: opNotice.zh,
+                    en: opNotice.en
+                });
             }
 
             // Rotate every 4.5s on the yellow bottom strip
@@ -1066,6 +1237,14 @@ class TrainPidsUI {
                             <span class="arrival-ic-bar-en">${escapeHtml(towardsEnText)}</span>
                         </div>
                         ${etasHtml}
+                    </div>
+                `;
+            } else if (activeSlide.type === 'notice') {
+                strip.className = 'arrival-yellow-strip is-notice';
+                strip.innerHTML = `
+                    <div class="arrival-strip-notice">
+                        <span class="arrival-notice-zh">${escapeHtml(activeSlide.zh)}</span>
+                        <span class="arrival-notice-en">${escapeHtml(activeSlide.en)}</span>
                     </div>
                 `;
             } else {
@@ -1231,7 +1410,11 @@ class TrainPidsUI {
             return;
         }
 
-        banner.className = `visible tone-${msg.tone}`;
+        const lenClass = (msg.zh.length > 24 || msg.en.length > 78)
+            ? ' is-xlong'
+            : ((msg.zh.length > 13 || msg.en.length > 44) ? ' is-long' : '');
+
+        banner.className = `visible tone-${msg.tone}${lenClass}`;
         banner.innerHTML = `
             <div class="special-zh">${escapeHtml(msg.zh)}</div>
             <div class="special-en">${escapeHtml(msg.en)}</div>

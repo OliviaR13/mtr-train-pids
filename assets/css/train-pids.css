@@ -387,9 +387,25 @@ html, body {
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     white-space: normal;
-    font-size: clamp(0.66rem, 1.45vmin, 1.02rem);
-    line-height: 1.24;
+    text-align: center;
+    font-size: clamp(0.76rem, 1.82vmin, 1.22rem);
+    line-height: 1.22;
+    gap: 2px;
+    max-width: 100%;
+}
+
+.ticker-main-text.is-bilingual-stack .ticker-stack-zh {
+    font-family: var(--font-zh);
+    font-weight: 800;
+}
+
+.ticker-main-text.is-bilingual-stack .ticker-stack-en {
+    font-family: var(--font-en);
+    font-weight: 700;
+    font-size: 0.85em;
+    opacity: 0.94;
 }
 
 /* =====================================================================
@@ -628,6 +644,40 @@ html, body {
     font-weight: 700;
     line-height: 1.08;
     white-space: nowrap;
+}
+
+/* Operational / terminus / branch notice rotated on the yellow arrival strip */
+.arrival-yellow-strip.is-notice {
+    justify-content: center;
+    padding: clamp(4px, 0.8vh, 10px) clamp(16px, 3vw, 44px);
+}
+
+.arrival-strip-notice {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 2px;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.arrival-notice-zh {
+    font-family: var(--font-zh);
+    font-size: clamp(0.92rem, 2.55vmin, 1.82rem);
+    font-weight: 800;
+    line-height: 1.16;
+    color: var(--rtrain-ink);
+}
+
+.arrival-notice-en {
+    font-family: var(--font-en);
+    font-size: clamp(0.7rem, 1.65vmin, 1.18rem);
+    font-weight: 700;
+    line-height: 1.16;
+    color: var(--rtrain-ink);
+    opacity: 0.92;
 }
 
 /* =====================================================================
@@ -975,11 +1025,12 @@ html, body {
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: clamp(20px, 4vw, 56px);
-    gap: clamp(12px, 2.2vh, 24px);
+    padding: clamp(14px, 3%, 40px) clamp(20px, 4.5vw, 64px);
+    gap: clamp(8px, 1.8vmin, 20px);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
+    overflow: hidden;
     transition: opacity 0.25s ease, visibility 0.25s ease;
 }
 
@@ -990,16 +1041,67 @@ html, body {
 
 .special-zh {
     font-family: var(--font-zh);
-    font-size: clamp(2rem, 6.4vmin, 4.8rem);
+    font-size: clamp(1.55rem, 5.4vmin, 4.1rem);
     font-weight: 800;
     line-height: 1.2;
+    max-width: 96%;
+    text-wrap: balance;
 }
 
 .special-en {
     font-family: var(--font-en);
-    font-size: clamp(1.15rem, 3.2vmin, 2.35rem);
+    font-size: clamp(0.95rem, 2.8vmin, 2.05rem);
     font-weight: 700;
+    line-height: 1.24;
     opacity: 0.92;
+    max-width: 94%;
+    text-wrap: balance;
+}
+
+#special-banner.is-long .special-zh {
+    font-size: clamp(1.2rem, 3.8vmin, 2.75rem);
+}
+
+#special-banner.is-long .special-en {
+    font-size: clamp(0.82rem, 2.15vmin, 1.52rem);
+}
+
+#special-banner.is-xlong .special-zh {
+    font-size: clamp(1.02rem, 3.05vmin, 2.15rem);
+}
+
+#special-banner.is-xlong .special-en {
+    font-size: clamp(0.74rem, 1.75vmin, 1.24rem);
+}
+
+/* Cabin bezel 3.516:1 ultra-wide container scales down safely so long notices never clip vertically */
+#train-pids-app.cabin-bezel #special-banner {
+    padding: clamp(10px, 2.2vh, 22px) clamp(18px, 3.6vw, 48px);
+    gap: clamp(6px, 1.1vh, 14px);
+}
+
+#train-pids-app.cabin-bezel .special-zh {
+    font-size: clamp(1.35rem, 3.8vw, 3.15rem);
+}
+
+#train-pids-app.cabin-bezel .special-en {
+    font-size: clamp(0.88rem, 1.9vw, 1.65rem);
+}
+
+#train-pids-app.cabin-bezel #special-banner.is-long .special-zh {
+    font-size: clamp(1.05rem, 2.65vw, 2.25rem);
+}
+
+#train-pids-app.cabin-bezel #special-banner.is-long .special-en {
+    font-size: clamp(0.75rem, 1.45vw, 1.25rem);
+}
+
+#train-pids-app.cabin-bezel #special-banner.is-xlong .special-zh {
+    font-size: clamp(0.92rem, 2.15vw, 1.82rem);
+}
+
+#train-pids-app.cabin-bezel #special-banner.is-xlong .special-en {
+    font-size: clamp(0.68rem, 1.22vw, 1.04rem);
 }
 
 /* =====================================================================

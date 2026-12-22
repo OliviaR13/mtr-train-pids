@@ -43,7 +43,6 @@ function read() {
         'showWeather',
         'routeColorHeader',
         'simSpeed',
-        'adhoc',
         'keepScreenOn'
     ];
     for (const key of allowedKeys) {

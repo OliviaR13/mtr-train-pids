@@ -87,14 +87,14 @@ function applySnapshot(snap) {
     SETTINGS.carNumber = sanitizeCarNumber(SETTINGS.carNumber, snap.route);
 }
 
-function rebuildSimSequence(preferredStation = SETTINGS.station, preferredDest = SETTINGS.branchDest) {
+function rebuildSimSequence(preferredStation = SETTINGS.station, preferredDest = SETTINGS.branchDest, viaRoute = state.viaRoute || '') {
     const route = getRoute(SETTINGS.route);
     const dest = preferredDest || getDefaultDestForDirection(SETTINGS.route, SETTINGS.direction);
-    const seq = getStationSequence(SETTINGS.route, SETTINGS.direction, dest, '');
+    const seq = getStationSequence(SETTINGS.route, SETTINGS.direction, dest, viaRoute);
 
     state.route = SETTINGS.route;
     state.direction = SETTINGS.direction;
-    state.viaRoute = '';
+    state.viaRoute = viaRoute;
     state.stations = seq;
     state.destCode = seq[seq.length - 1];
     state.carCount = route.carCount;
@@ -453,6 +453,9 @@ function init() {
     if (params.has('side')) SETTINGS.mountedSide = params.get('side').toUpperCase();
     if (params.has('mode')) SETTINGS.mode = params.get('mode').toUpperCase();
     if (params.has('view')) SETTINGS.displayView = params.get('view').toUpperCase();
+    if (params.has('adhoc')) SETTINGS.adhoc = params.get('adhoc').toUpperCase();
+    if (params.has('car')) SETTINGS.carNumber = sanitizeCarNumber(params.get('car'), SETTINGS.route);
+    if (params.has('via')) state.viaRoute = params.get('via').toUpperCase();
     if (params.has('train')) SETTINGS.selectedTrainIndex = Math.max(0, parseInt(params.get('train'), 10) || 0);
     if (params.has('bezel')) SETTINGS.cabinBezel = params.get('bezel') === '1';
     if (params.has('zoom')) {
@@ -460,12 +463,26 @@ function init() {
         state.zoomIntroUntilMs = state.isZoomIntro ? Date.now() + 60000 : 0;
     }
 
+    const initialPhaseParam = params.has('phase') ? params.get('phase').toUpperCase() : null;
+    const validInitialPhase = initialPhaseParam && Object.values(JourneyPhase).includes(initialPhaseParam)
+        ? initialPhaseParam
+        : null;
+
     UI.setup({ onDockAction: handleDockAction });
     setupKeyboardShortcuts();
     window.dispatchEvent(new CustomEvent('train-state-synced'));
 
     // Start immediately
-    onJourneyConfigChanged();
+    onJourneyConfigChanged().then(() => {
+        if (validInitialPhase) {
+            state.phase = validInitialPhase;
+            state.manualPhaseOverride = validInitialPhase;
+            state.isZoomIntro = false;
+            state.zoomIntroUntilMs = 0;
+            updateAutoView(true);
+            UI.render(state);
+        }
+    });
 
     window.addEventListener('pids-journey-changed', () => { onJourneyConfigChanged(); });
     window.addEventListener('pids-display-changed', () => { onDisplayConfigChanged(); });

@@ -73,8 +73,9 @@ const app = createApp({
 
         const branchOptions = computed(() => {
             if (modeRef.value !== 'SIM') return [];
-            if (routeRef.value === 'EAL' && directionRef.value === 'UP') return ['LOW', 'LMC'];
-            if (routeRef.value === 'TKL' && directionRef.value === 'UP') return ['POA', 'LHP'];
+            if (routeRef.value === 'EAL' && directionRef.value === 'UP') return ['LOW', 'LMC', 'SHS', 'TAP'];
+            if (routeRef.value === 'TKL' && directionRef.value === 'UP') return ['POA', 'LHP', 'TKO'];
+            if (routeRef.value === 'KTL' && directionRef.value === 'DOWN') return ['WHA', 'HOM'];
             return [];
         });
 
