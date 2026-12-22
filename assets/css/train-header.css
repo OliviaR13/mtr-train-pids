@@ -1,0 +1,287 @@
+:root {
+    --mtr-navy: #002b54;
+    --mtr-ink: #112238;
+    --mtr-yellow: #ebe035;
+    --mtr-yellow-deep: #dfd225;
+    --mtr-red: #c81e2b;
+    --route-color: #53b7e8;
+    --station-color: #0284c7;
+    --lcd-bg-top: #c7e2f8;
+    --lcd-bg-mid: #dff0fc;
+    --lcd-bg-bot: #eef7fe;
+    --header-height: clamp(50px, 8.8dvh, 76px);
+    --font-pids: 'Myriad Pro', 'Noto Sans', 'DFLiSongHK', 'Noto Serif HK', sans-serif;
+    --font-zh: 'DFLiSongHK', 'Noto Serif HK', serif;
+    --font-en: 'Myriad Pro', 'Noto Sans', sans-serif;
+    --app-height: 100vh;
+}
+
+@supports (height: 100dvh) {
+    :root {
+        --app-height: 100dvh;
+    }
+}
+
+/* Top thin status / settings trigger bar (click anywhere to open Settings, like mtr-pids-zh-cn) */
+#train-header {
+    position: relative;
+    height: var(--header-height);
+    width: 100%;
+    padding: 0 clamp(14px, 2.6vw, 36px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(10px, 1.8vw, 24px);
+    background: linear-gradient(180deg, #00315f 0%, var(--mtr-navy) 100%);
+    color: #ffffff;
+    font-family: var(--font-pids);
+    box-sizing: border-box;
+    border-bottom: 4px solid var(--route-color);
+    z-index: 10;
+    user-select: none;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+#train-header.route-colored {
+    background: var(--route-color);
+    border-bottom-color: rgba(0, 0, 0, 0.18);
+}
+
+#train-header.route-colored.dark-text {
+    color: #0d1d30;
+}
+
+.header-left {
+    display: flex;
+    align-items: center;
+    gap: clamp(10px, 1.3vw, 18px);
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.line-bar-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 12px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    flex-shrink: 0;
+}
+
+.line-bar-swatch {
+    width: 24px;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--route-color);
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.45);
+}
+
+#train-header.route-colored.dark-text .line-bar-badge {
+    background: rgba(13, 29, 48, 0.1);
+    border-color: rgba(13, 29, 48, 0.18);
+}
+
+.line-bar-zh {
+    font-family: var(--font-zh);
+    font-weight: 700;
+    font-size: clamp(0.95rem, 2.2vmin, 1.38rem);
+    white-space: nowrap;
+}
+
+.line-bar-en {
+    font-family: var(--font-en);
+    font-weight: 600;
+    font-size: clamp(0.75rem, 1.45vmin, 0.98rem);
+    opacity: 0.9;
+    white-space: nowrap;
+}
+
+.header-dest {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.dest-prefix {
+    font-family: var(--font-zh);
+    font-size: clamp(0.88rem, 1.8vmin, 1.18rem);
+    font-weight: 600;
+    opacity: 0.82;
+    white-space: nowrap;
+}
+
+.dest-zh {
+    font-family: var(--font-zh);
+    font-size: clamp(1.05rem, 2.5vmin, 1.62rem);
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.dest-en {
+    font-family: var(--font-en);
+    font-size: clamp(0.82rem, 1.7vmin, 1.12rem);
+    font-weight: 600;
+    opacity: 0.88;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.header-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-size: clamp(0.68rem, 1.25vmin, 0.86rem);
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.header-tag-via {
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.header-tag-delay {
+    background: #d97706;
+    color: #ffffff;
+}
+
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: clamp(8px, 1.4vw, 20px);
+    flex-shrink: 0;
+}
+
+.car-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    font-size: clamp(0.76rem, 1.5vmin, 0.98rem);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.car-badge.first-class {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.42);
+}
+
+.car-badge-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: var(--mtr-navy);
+    font-family: var(--font-en);
+    font-weight: 800;
+    font-size: 0.88em;
+}
+
+.mode-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-family: var(--font-en);
+    font-size: clamp(0.65rem, 1.15vmin, 0.8rem);
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.mode-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #94a3b8;
+}
+
+.mode-pill.is-live .mode-dot {
+    background: #22c55e;
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.28);
+    animation: live-pulse 2s infinite;
+}
+
+.mode-pill.is-sim .mode-dot {
+    background: #38bdf8;
+}
+
+.mode-pill.is-offline .mode-dot {
+    background: #f59e0b;
+}
+
+@keyframes live-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.55; transform: scale(0.88); }
+}
+
+.header-weather {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-en);
+    font-weight: 700;
+    font-size: clamp(0.9rem, 2vmin, 1.32rem);
+}
+
+.header-weather.hidden-weather {
+    display: none;
+}
+
+#weather-icon {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+#weather-icon img {
+    height: clamp(22px, 3.6vmin, 34px);
+    width: auto;
+    object-fit: contain;
+}
+
+.header-clock {
+    font-family: var(--font-en);
+    font-weight: 800;
+    font-size: clamp(1.05rem, 2.5vmin, 1.65rem);
+    font-variant-numeric: tabular-nums;
+    padding-left: clamp(6px, 0.8vw, 12px);
+    border-left: 1.5px solid rgba(255, 255, 255, 0.22);
+}
+
+#train-header.route-colored.dark-text .header-clock {
+    border-left-color: rgba(13, 29, 48, 0.22);
+}
+
+@media (max-width: 960px) {
+    .line-bar-en,
+    .dest-en,
+    .mode-pill,
+    .header-weather {
+        display: none;
+    }
+}
+
+@media (max-width: 600px) {
+    .car-badge-label {
+        display: none;
+    }
+}

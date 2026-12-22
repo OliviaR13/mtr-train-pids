@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>港铁列车 PIDS 模拟器 · MTR Train PIDS</title>
+    <meta name="description" content="模拟香港港铁 R-Train / Q-Train 车厢动态路线图（DRM）与到站乘客资讯显示系统，支持港铁实时到站与车厢载客量开放数据。">
+
+    <!-- Icons / iOS Home Screen -->
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/img/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="./assets/img/favicon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="港铁列车 PIDS">
+    <meta name="theme-color" content="#002b54">
+
+    <!-- Styles -->
+    <link rel="stylesheet" href="./assets/css/reset.css">
+    <link rel="stylesheet" href="./assets/font/font.css">
+    <link rel="stylesheet" href="./assets/css/overlay.css">
+    <link rel="stylesheet" href="./assets/css/train-header.css">
+    <link rel="stylesheet" href="./assets/css/train-pids.css">
+
+    <!-- Vue 3 + Vue I18n -->
+    <script src="./assets/lib/vue@3.5.17/dist/vue.global.prod.js"></script>
+    <script src="./assets/lib/vue-i18n@11.1.9/dist/vue-i18n.global.prod.js"></script>
+</head>
+
+<body>
+    <!-- Settings Overlay (same frosted-glass aesthetic as OliviaR13/mtr-pids-zh-cn) -->
+    <div id="overlay" class="hidden" :style="{ '--accent-route': activeAccentColor }">
+        <section class="intro">
+            <div class="intro-top">
+                <div class="intro-brand-tag">
+                    <span class="intro-brand-dot" aria-hidden="true"></span>
+                    <span>MTR In-Train PIDS</span>
+                </div>
+                <div id="lang">
+                    <h2>{{ $t('intro.languages') }}</h2>
+                    <div id="lang-select" role="group" :aria-label="$t('intro.languages')">
+                        <button
+                            type="button"
+                            :class="locale === $i18n.locale ? 'selected' : null"
+                            v-for="locale in $i18n.availableLocales"
+                            :key="`locale-${locale}`"
+                            @click="$i18n.locale = locale"
+                        >{{ $t(`intro.language.${locale}`) }}</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="intro-body">
+                <h1>{{ $t('intro.welcome') }}</h1>
+                <p class="intro-lead">{{ $t('intro.description_1') }}</p>
+                <div class="intro-tips">
+                    <p>{{ $t('intro.description_2') }}</p>
+                    <p>{{ $t('intro.description_3') }}</p>
+                </div>
+
+                <!-- Live Preview matching MTR R-Train / Q-Train Overhead Door LCD -->
+                <div class="intro-train-preview" aria-hidden="true">
+                    <div class="preview-upper">
+                        <span class="preview-hint">請由此門落車 Please exit this side</span>
+                        <div class="preview-station-line">
+                            <span class="preview-zh">{{ previewStationZh }}</span>
+                            <span class="preview-ring"></span>
+                            <span class="preview-en">{{ previewStationEn }}</span>
+                        </div>
+                    </div>
+                    <div class="preview-lower">
+                        <span>請小心月台空隙</span>
+                        <span>Please mind the gap</span>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="intro-footer">
+                <div class="intro-footer-brand">
+                    <a class="intro-oss-link" href="https://github.com/OliviaR13/mtr-pids-zh-cn" target="_blank" rel="noopener noreferrer">{{ $t('intro.oss') }}</a>
+                </div>
+                <div class="intro-meta">
+                    <p>{{ $t('intro.sources') }}</p>
+                    <p>{{ $t('intro.disclaimer') }}</p>
+                </div>
+            </footer>
+        </section>
+
+        <section class="settings" aria-label="Train PIDS Settings">
+            <div class="settings-line-accent" aria-hidden="true"></div>
+            <header class="settings-header">
+                <div class="settings-header-row">
+                    <h1>{{ $t('settings.title') }}</h1>
+                    <span class="settings-mode-caption">{{ modeRef === 'LIVE' ? $t('settings.sections.train.mode.live') : $t('settings.sections.train.mode.sim') }}</span>
+                </div>
+                <div class="live-route-strip">
+                    <span class="live-route-badge">{{ routeRef }}</span>
+                    <div class="live-route-info">
+                        <span class="live-route-title">{{ activeRouteLabel }}</span>
+                        <span class="live-route-subtitle">{{ activeStationSummary }}</span>
+                    </div>
+                </div>
+            </header>
+
+            <form class="settings-form" @submit="close">
+                <div class="settings-scroll">
+                    <fieldset class="settings-group">
+                        <legend class="settings-group-title">{{ $t('settings.sections.train.title') }}</legend>
+
+                        <div class="field">
+                            <label>{{ $t('settings.sections.train.mode.name') }}</label>
+                            <glass-tabs
+                                v-model="modeRef"
+                                :options="modeOptions"
+                                :aria-label="$t('settings.sections.train.mode.name')"
+                                size="lg"
+                            ></glass-tabs>
+                        </div>
+
+                        <div class="field-grid-2">
+                            <div class="field">
+                                <label for="route-select">{{ $t('settings.sections.train.route') }}</label>
+                                <select id="route-select" v-model="routeRef">
+                                    <option v-for="route in Object.values(RouteList)" :key="route.initials" :value="route.initials">
+                                        {{ $t(`data.routes.${route.initials}`) }}
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="direction-select">{{ $t('settings.sections.train.direction.name') }}</label>
+                                <select id="direction-select" v-model="directionRef">
+                                    <option value="UP">
+                                        {{ $t('settings.sections.train.direction.to', { dir: getRoute(routeRef).directionInfo[0].split(';').map(c => $t(`data.stations.${c}`)).join('/') }) }}
+                                    </option>
+                                    <option value="DOWN">
+                                        {{ $t('settings.sections.train.direction.to', { dir: getRoute(routeRef).directionInfo[1].split(';').map(c => $t(`data.stations.${c}`)).join('/') }) }}
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="field" v-if="branchOptions.length > 0">
+                            <label for="branch-select">{{ $t('settings.sections.train.branch.name') }}</label>
+                            <select id="branch-select" v-model="branchDestRef">
+                                <option value="">{{ $t('settings.sections.train.branch.auto') }}</option>
+                                <option v-for="b in branchOptions" :key="b" :value="b">{{ $t(`data.stations.${b}`) }}</option>
+                            </select>
+                        </div>
+
+                        <div class="field-grid-2">
+                            <div class="field">
+                                <label for="station-select">{{ $t('settings.sections.train.station') }}</label>
+                                <select id="station-select" v-model="stationRef">
+                                    <option v-for="code in selectableStations" :key="code" :value="code">
+                                        {{ $t(`data.stations.${code}`) }}
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="car-select">{{ $t('settings.sections.train.car_number') }}</label>
+                                <select id="car-select" v-model.number="carNumberRef">
+                                    <option v-for="car in carOptions" :key="car.value" :value="car.value">
+                                        {{ car.label }}
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label>{{ $t('settings.sections.train.mounted_side.name') }}</label>
+                            <glass-tabs
+                                v-model="mountedSideRef"
+                                :options="mountedSideOptions"
+                                :aria-label="$t('settings.sections.train.mounted_side.name')"
+                                size="md"
+                            ></glass-tabs>
+                        </div>
+
+                        <div class="field" v-if="modeRef === 'SIM'">
+                            <label for="sim-speed-select">{{ $t('settings.sections.train.sim_speed.name') }}</label>
+                            <select id="sim-speed-select" v-model.number="simSpeedRef">
+                                <option :value="1">{{ $t('settings.sections.train.sim_speed.x1') }}</option>
+                                <option :value="2">{{ $t('settings.sections.train.sim_speed.x2') }}</option>
+                                <option :value="4">{{ $t('settings.sections.train.sim_speed.x4') }}</option>
+                            </select>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="settings-group">
+                        <legend class="settings-group-title">{{ $t('settings.sections.display.title') }}</legend>
+
+                        <div class="field">
+                            <label for="view-select">{{ $t('settings.sections.display.view.name') }}</label>
+                            <select id="view-select" v-model="displayViewRef">
+                                <option v-for="v in Object.values(DisplayView)" :key="v" :value="v">
+                                    {{ $t(`settings.sections.display.view.${v}`) }}
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="field-grid-2">
+                            <div class="field">
+                                <label for="map-style-select">{{ $t('settings.sections.display.map_style.name') }}</label>
+                                <select id="map-style-select" v-model="mapStyleRef">
+                                    <option v-for="m in Object.values(MapStyle)" :key="m" :value="m">
+                                        {{ $t(`settings.sections.display.map_style.${m}`) }}
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="adhoc-select">{{ $t('settings.sections.display.adhoc.name') }}</label>
+                                <select id="adhoc-select" v-model="adhocRef">
+                                    <option v-for="msg in TRAIN_SPECIAL_MESSAGES" :key="msg.id" :value="msg.id">
+                                        {{ $t(`settings.sections.display.adhoc.${msg.id}`) }}
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="toggle-list">
+                            <div class="toggle-row">
+                                <span class="toggle-label-text" @click="cabinBezelRef = !cabinBezelRef">{{ $t('settings.sections.display.cabin_bezel') }}</span>
+                                <liquid-toggle id="toggle-bezel" v-model="cabinBezelRef" :aria-label="$t('settings.sections.display.cabin_bezel')"></liquid-toggle>
+                            </div>
+                            <div class="toggle-row">
+                                <span class="toggle-label-text" @click="showInterchangeEtaRef = !showInterchangeEtaRef">{{ $t('settings.sections.display.interchange_eta') }}</span>
+                                <liquid-toggle id="toggle-ic-eta" v-model="showInterchangeEtaRef" :aria-label="$t('settings.sections.display.interchange_eta')"></liquid-toggle>
+                            </div>
+                            <div class="toggle-row">
+                                <span class="toggle-label-text" @click="routeColorHeaderRef = !routeColorHeaderRef">{{ $t('settings.sections.display.route_header') }}</span>
+                                <liquid-toggle id="toggle-route-header" v-model="routeColorHeaderRef" :aria-label="$t('settings.sections.display.route_header')"></liquid-toggle>
+                            </div>
+                            <div class="toggle-row">
+                                <span class="toggle-label-text" @click="showWeatherRef = !showWeatherRef">{{ $t('settings.sections.display.weather') }}</span>
+                                <liquid-toggle id="toggle-weather" v-model="showWeatherRef" :aria-label="$t('settings.sections.display.weather')"></liquid-toggle>
+                            </div>
+                            <div class="toggle-row" v-if="modeRef === 'LIVE'">
+                                <span class="toggle-label-text" @click="autoAdvanceLiveRef = !autoAdvanceLiveRef">{{ $t('settings.sections.display.auto_advance') }}</span>
+                                <liquid-toggle id="toggle-auto-advance" v-model="autoAdvanceLiveRef" :aria-label="$t('settings.sections.display.auto_advance')"></liquid-toggle>
+                            </div>
+                            <div class="toggle-row">
+                                <span class="toggle-label-text" @click="keepScreenOnRef = !keepScreenOnRef">{{ $t('settings.sections.display.keep_screen_on') }}</span>
+                                <liquid-toggle id="toggle-wake-lock" v-model="keepScreenOnRef" :aria-label="$t('settings.sections.display.keep_screen_on')"></liquid-toggle>
+                            </div>
+                        </div>
+                    </fieldset>
+                </div>
+
+                <div class="settings-footer">
+                    <button type="button" class="btn-secondary" @click="toggleFullscreen">
+                        {{ $t('settings.sections.generic.fullscreen.' + (isFullscreen ? 'entered' : 'exited')) }}
+                    </button>
+                    <button type="submit" class="btn-primary">{{ $t('settings.sections.generic.start') }}</button>
+                </div>
+            </form>
+        </section>
+    </div>
+
+    <!-- Main In-Train PIDS Screen -->
+    <main id="train-pids-app">
+        <header id="train-header" title="点击打开设置 · Click to configure">
+            <div class="header-left">
+                <div class="line-bar-badge">
+                    <span class="line-bar-swatch" aria-hidden="true"></span>
+                    <span id="hdr-line-zh" class="line-bar-zh">東鐵綫</span>
+                    <span id="hdr-line-en" class="line-bar-en">East Rail Line</span>
+                </div>
+                <div class="header-dest">
+                    <span class="dest-prefix">往</span>
+                    <span id="hdr-dest-zh" class="dest-zh">落馬洲</span>
+                    <span id="hdr-dest-en" class="dest-en">Lok Ma Chau</span>
+                </div>
+                <span id="hdr-via-tag" class="header-tag header-tag-via" style="display:none">經馬場 via Racecourse</span>
+                <span id="hdr-delay-tag" class="header-tag header-tag-delay" style="display:none">延誤 Delay</span>
+            </div>
+
+            <div class="header-right">
+                <div id="hdr-car-badge" class="car-badge">
+                    <span id="hdr-car-num" class="car-badge-num">4</span>
+                    <span id="hdr-car-label" class="car-badge-label">頭等 First Class</span>
+                </div>
+                <div id="hdr-mode-pill" class="mode-pill is-live">
+                    <span class="mode-dot" aria-hidden="true"></span>
+                    <span id="hdr-mode-text">LIVE</span>
+                </div>
+                <div id="hdr-weather" class="header-weather">
+                    <span id="weather-icon"></span>
+                    <span id="temperature" class="notranslate"></span>
+                </div>
+                <div id="header-clock" class="header-clock">--:--</div>
+            </div>
+        </header>
+
+        <div id="pids-viewport">
+            <div id="pids-stage">
+                <!-- VIEW 1: Authentic Q-Train / R-Train Dynamic Route Map (DRM) -->
+                <section id="view-drm" class="pids-view active" aria-label="Dynamic Route Map">
+                    <div class="drm-top-bar">
+                        <div class="drm-line-legend">
+                            <div class="drm-legend-line">
+                                <span class="drm-legend-bar" aria-hidden="true"></span>
+                                <div class="drm-legend-text">
+                                    <span id="drm-legend-zh" class="drm-legend-zh">東鐵綫</span>
+                                    <span id="drm-legend-en" class="drm-legend-en">East Rail Line</span>
+                                </div>
+                            </div>
+                            <div class="drm-legend-ic">
+                                <span class="drm-legend-ic-pill" aria-hidden="true"></span>
+                                <div class="drm-legend-ic-text">
+                                    <span>轉綫站</span>
+                                    <span>Interchange</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="drm-door-capsule" class="drm-door-capsule">
+                            <span class="drm-door-capsule-zh">請由此門落車</span>
+                            <span class="drm-door-capsule-en">Please exit this side</span>
+                        </div>
+                    </div>
+
+                    <div class="drm-track-area">
+                        <div class="drm-rail-container">
+                            <div id="drm-stations-row" class="drm-stations-row"></div>
+                        </div>
+                    </div>
+
+                    <div class="drm-bottom-meta">
+                        <div id="drm-meta-next" class="drm-meta-next"></div>
+                        <div class="drm-meta-right" data-dock-action="view" data-dock-value="PAX_LOAD" title="点击查看详细车厢载客量">
+                            <div id="drm-mini-pax" class="mini-pax-strip"></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW 2: Authentic MTR R-Train / Q-Train Station Arrival & Mind-the-Gap Screen -->
+                <section id="view-arrival" class="pids-view" aria-label="Station Arrival Display">
+                    <div class="arrival-top-hint">
+                        <span id="arrival-exit-tag" class="arrival-exit-side-tag">請由此門落車  Please exit this side</span>
+                        <span id="arrival-top-right"></span>
+                    </div>
+
+                    <div class="arrival-upper-stage">
+                        <div class="arrival-station-hero">
+                            <span id="arrival-hero-zh" class="arrival-hero-zh">落馬洲</span>
+                            <span id="arrival-hero-circle" class="arrival-hero-circle"></span>
+                            <span id="arrival-hero-en" class="arrival-hero-en">Lok Ma Chau</span>
+                        </div>
+                        <div id="arrival-ic-strip" class="arrival-ic-strip"></div>
+                    </div>
+
+                    <div id="arrival-yellow-strip" class="arrival-yellow-strip"></div>
+                </section>
+
+                <!-- VIEW 3: Live Interchange Connections Board -->
+                <section id="view-interchange" class="pids-view" aria-label="Live Interchange Connections">
+                    <div class="ic-board-header">
+                        <div class="ic-board-title">
+                            <span id="ic-board-zh" class="ic-board-zh">轉乘列車實時資訊</span>
+                            <span id="ic-board-en" class="ic-board-en">Live Interchange Connections</span>
+                        </div>
+                    </div>
+                    <div id="ic-board-grid" class="ic-board-grid"></div>
+                </section>
+
+                <!-- VIEW 4: Live Train Car Loading (PaxLoad) -->
+                <section id="view-pax" class="pids-view" aria-label="Train Car Loading">
+                    <div class="pax-header">
+                        <div class="pax-header-zh">你可前往有較多空間的車廂</div>
+                        <div class="pax-header-en">Please move to cars with more space</div>
+                    </div>
+                    <div id="pax-consist" class="pax-consist"></div>
+                    <div class="pax-footer">
+                        <div class="pax-legend">
+                            <span class="pax-legend-item"><span class="pax-dot sw-L"></span>寬敞 Less Crowded</span>
+                            <span class="pax-legend-item"><span class="pax-dot sw-M"></span>適中 Moderate</span>
+                            <span class="pax-legend-item"><span class="pax-dot sw-H"></span>擠迫 Crowded</span>
+                        </div>
+                        <span id="pax-source-note" class="pax-source-note"></span>
+                    </div>
+                </section>
+
+                <!-- Special / Emergency Message Overlay -->
+                <div id="special-banner" role="alert" aria-live="polite"></div>
+            </div>
+        </div>
+
+        <!-- Discreet Floating Quick Control Dock -->
+        <div id="quick-dock-zone">
+            <nav id="quick-dock" aria-label="Quick Train Controls">
+                <button type="button" class="dock-btn" data-dock-action="prev-station" title="上一站 (←)">◀ 上一站</button>
+                <button type="button" class="dock-btn" data-dock-action="next-station" title="下一站 (→)">下一站 ▶</button>
+                <button type="button" class="dock-btn" data-dock-action="cycle-phase" title="切换行驶/到站/停靠/关门阶段 (P)">切换阶段</button>
+                <button type="button" class="dock-btn" data-dock-action="toggle-pause" style="display:none">⏸ 暫停</button>
+                <span class="dock-sep"></span>
+                <button type="button" class="dock-btn" data-dock-action="view" data-dock-value="AUTO">自動</button>
+                <button type="button" class="dock-btn" data-dock-action="view" data-dock-value="DRM">路線圖</button>
+                <button type="button" class="dock-btn" data-dock-action="view" data-dock-value="NEXT_STATION">到站空隙</button>
+                <button type="button" class="dock-btn" data-dock-action="view" data-dock-value="INTERCHANGE">轉乘班次</button>
+                <button type="button" class="dock-btn" data-dock-action="view" data-dock-value="PAX_LOAD">車廂載客</button>
+                <span class="dock-sep"></span>
+                <button type="button" class="dock-btn" data-dock-action="bezel" title="车厢条屏边框 (B)">条屏框</button>
+                <button type="button" class="dock-btn" data-dock-action="settings" title="打开设置 (S)">⚙ 设置</button>
+                <button type="button" class="dock-btn" data-dock-action="fullscreen" title="全屏">⛶</button>
+            </nav>
+        </div>
+    </main>
+
+    <!-- Application Scripts -->
+    <script src="./assets/js/local_storage.js" type="module"></script>
+    <script src="./assets/js/config/config_app.js" type="module"></script>
+    <script src="./assets/js/main.js" type="module"></script>
+</body>
+
+</html>
