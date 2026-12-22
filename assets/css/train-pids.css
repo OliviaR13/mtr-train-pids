@@ -7,7 +7,7 @@ html, body {
     height: var(--app-height);
     overflow: hidden;
     background: #1a212b;
-    color: var(--mtr-ink);
+    color: #111827;
     font-family: var(--font-pids);
     font-synthesis: none;
     -webkit-font-smoothing: antialiased;
@@ -17,6 +17,16 @@ html, body {
     z-index: 100 !important;
 }
 
+:root {
+    --rtrain-bg: #e7ebef;
+    --rtrain-bg-light: #eef1f4;
+    --rtrain-yellow: #ffd000;
+    --rtrain-green: #2fb32a;
+    --rtrain-navy-bar: #07233a;
+    --rtrain-ink: #11161d;
+    --rtrain-muted: #98a2ad;
+}
+
 #train-pids-app {
     width: 100%;
     height: var(--app-height);
@@ -24,12 +34,12 @@ html, body {
     flex-direction: column;
     overflow: hidden;
     position: relative;
-    background: linear-gradient(180deg, var(--lcd-bg-top) 0%, var(--lcd-bg-mid) 52%, var(--lcd-bg-bot) 100%);
+    background: var(--rtrain-bg);
 }
 
-/* Optional Authentic Overhead Train Cabin Bezel Mode */
+/* Authentic 3.5:1 Overhead Door-Bar Cabin Bezel Mode (exact 640x182 aspect ratio from R-Train video!) */
 #train-pids-app.cabin-bezel {
-    background: radial-gradient(ellipse at 50% 0%, #e5e8ec 0%, #cdd3da 55%, #b5bdc7 100%);
+    background: radial-gradient(ellipse at 50% 0%, #e4e7ec 0%, #c9cfd7 55%, #b1b9c3 100%);
 }
 
 #train-pids-app.cabin-bezel #pids-viewport {
@@ -39,22 +49,19 @@ html, body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: clamp(14px, 3vh, 36px) clamp(16px, 3vw, 44px);
-    gap: 14px;
+    padding: clamp(14px, 3vh, 36px) clamp(14px, 2.8vw, 40px);
 }
 
 #train-pids-app.cabin-bezel #pids-stage {
-    width: min(100%, 1520px);
-    aspect-ratio: 3.1 / 1;
-    max-height: calc(100% - 10px);
+    width: min(100%, 1600px);
+    aspect-ratio: 3.516 / 1;
+    max-height: calc(100% - 8px);
     flex: 0 1 auto;
-    border-radius: 8px;
-    border: clamp(6px, 0.8vw, 12px) solid #191d23;
+    border-radius: 6px;
+    border: clamp(6px, 0.7vw, 11px) solid #191d23;
     box-shadow:
         0 20px 55px rgba(0, 14, 32, 0.36),
-        0 0 0 2px rgba(255, 255, 255, 0.55),
-        inset 0 0 0 1px rgba(255, 255, 255, 0.25);
-    background: linear-gradient(180deg, var(--lcd-bg-top) 0%, var(--lcd-bg-mid) 52%, var(--lcd-bg-bot) 100%);
+        0 0 0 2px rgba(255, 255, 255, 0.55);
 }
 
 #train-pids-app:not(.cabin-bezel) #pids-viewport {
@@ -70,17 +77,7 @@ html, body {
     min-height: 0;
     width: 100%;
     overflow: hidden;
-    background: linear-gradient(180deg, var(--lcd-bg-top) 0%, var(--lcd-bg-mid) 52%, var(--lcd-bg-bot) 100%);
-}
-
-/* Subtle LCD backlight sheen */
-#pids-stage::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(165deg, rgba(255, 255, 255, 0.2) 0%, transparent 38%, rgba(0, 43, 84, 0.03) 100%);
-    pointer-events: none;
-    z-index: 25;
+    background: linear-gradient(180deg, #eaeef2 0%, #e4e8ec 100%);
 }
 
 .pids-view {
@@ -90,7 +87,7 @@ html, body {
     flex-direction: column;
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.32s ease, visibility 0.32s ease;
+    transition: opacity 0.28s ease, visibility 0.28s ease;
     pointer-events: none;
     z-index: 2;
 }
@@ -103,557 +100,374 @@ html, body {
 }
 
 /* =====================================================================
-   VIEW 1: AUTHENTIC MTR Q-TRAIN / R-TRAIN DYNAMIC ROUTE MAP (DRM)
-   Faithful to real Q-Train_DRM.jpg & R-Train_route_2022.jpg!
+   SHARED TOP-LEFT EXIT SIDE PILL (EXACT R-TRAIN VIDEO COLOR CODING!)
+   - Exit THIS side     => GREEN (#2fb32a) with white text
+   - Exit OPPOSITE side => YELLOW (#ffd000) with black text
    ===================================================================== */
-#view-drm {
-    padding: clamp(14px, 2.6vh, 30px) clamp(18px, 3vw, 44px) clamp(12px, 2vh, 22px);
-    justify-content: space-between;
-}
-
-.drm-top-bar {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    flex-shrink: 0;
-    z-index: 6;
-}
-
-/* Top-left MTR line legend (exact layout of Q-Train_DRM.jpg & R-Train_route_2022.jpg) */
-.drm-line-legend {
-    display: flex;
-    align-items: center;
-    gap: clamp(14px, 2vw, 28px);
-    flex-wrap: wrap;
-}
-
-.drm-legend-line {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.drm-legend-bar {
-    width: clamp(28px, 3.6vw, 48px);
-    height: clamp(9px, 1.35vmin, 14px);
-    border-radius: 999px;
-    background: var(--route-color);
-    flex-shrink: 0;
-}
-
-.drm-legend-text {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.15;
-}
-
-.drm-legend-zh {
-    font-family: var(--font-zh);
-    font-size: clamp(1.05rem, 2.5vmin, 1.75rem);
-    font-weight: 800;
-    color: var(--mtr-ink);
-}
-
-.drm-legend-en {
-    font-family: var(--font-en);
-    font-size: clamp(0.72rem, 1.35vmin, 1rem);
-    font-weight: 600;
-    color: #2b4460;
-}
-
-.drm-legend-ic {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    color: #2b4460;
-}
-
-.drm-legend-ic-pill {
-    width: 24px;
-    height: 12px;
-    border-radius: 999px;
-    background: #ffffff;
-    border: 2.5px solid var(--mtr-ink);
-    flex-shrink: 0;
-}
-
-.drm-legend-ic-text {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.1;
-    font-size: clamp(0.66rem, 1.18vmin, 0.88rem);
-    font-weight: 700;
-}
-
-.drm-legend-ic-text span:first-child {
-    font-family: var(--font-zh);
-    font-size: 1.15em;
-}
-
-/* Iconic Top-Right Yellow Exit-Side Capsule (exact match to Q-Train_DRM.jpg & R-Train_route_2022.jpg!) */
-.drm-door-capsule {
+.exit-side-pill {
     display: inline-flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: clamp(7px, 1.2vh, 14px) clamp(18px, 2.8vw, 38px);
+    padding: clamp(5px, 0.95vh, 11px) clamp(16px, 2.2vw, 34px);
     border-radius: 999px;
-    background: var(--mtr-yellow);
-    color: var(--mtr-ink);
-    box-shadow: 0 3px 12px rgba(0, 30, 60, 0.12);
     line-height: 1.15;
     flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    transition: background-color 0.25s ease, color 0.25s ease, opacity 0.25s ease;
 }
 
-.drm-door-capsule.is-this-side {
-    background: #f1e63b;
-    box-shadow: 0 0 0 3px rgba(17, 34, 56, 0.14), 0 4px 14px rgba(0, 30, 60, 0.15);
+.exit-side-pill.this-side {
+    background: var(--rtrain-green);
+    color: #ffffff;
 }
 
-.drm-door-capsule-zh {
+.exit-side-pill.opposite-side {
+    background: var(--rtrain-yellow);
+    color: #11161d;
+}
+
+.exit-side-pill.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+}
+
+.exit-pill-zh {
     font-family: var(--font-zh);
-    font-size: clamp(1rem, 2.7vmin, 1.95rem);
+    font-size: clamp(0.88rem, 2.35vmin, 1.7rem);
     font-weight: 800;
     letter-spacing: 0.04em;
     white-space: nowrap;
 }
 
-.drm-door-capsule-en {
+.exit-pill-en {
     font-family: var(--font-en);
-    font-size: clamp(0.68rem, 1.4vmin, 1.05rem);
+    font-size: clamp(0.62rem, 1.25vmin, 0.94rem);
     font-weight: 700;
     white-space: nowrap;
 }
 
-/* Center Dynamic Route Track Canvas */
-.drm-track-area {
+/* =====================================================================
+   VIEW 1: AUTHENTIC R-TRAIN / Q-TRAIN DYNAMIC ROUTE MAP (DRM)
+   Faithful to uploaded video:
+   - Top-left: Green / Yellow exit-side capsule
+   - Top-right: Route color bar + Line name (hidden in 5-station Zoom mode)
+   - Center: Precision vector SVG route map (Full-line w/ Y-fork & Racecourse loop, OR 5-station Zoomed Departure view!)
+   - Bottom: Sleek Dark Navy Info Strip (#07233a) cycling Interchange / Mind-the-Gap / Branch / Terminus notices + Live ETA!
+   ===================================================================== */
+#view-drm {
+    padding: 0;
+    justify-content: space-between;
+    background: linear-gradient(180deg, #eaeef2 0%, #e4e8ec 100%);
+}
+
+.drm-top-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: clamp(8px, 1.6vh, 18px) clamp(12px, 2vw, 28px) 0;
+    gap: 12px;
+    flex-shrink: 0;
+    z-index: 6;
+    min-height: clamp(36px, 7vh, 66px);
+}
+
+.drm-top-row.zoom-clean {
+    display: none;
+}
+
+.drm-topright-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 2px;
+    flex-shrink: 0;
+}
+
+.drm-topright-swatch {
+    width: clamp(22px, 2.8vw, 36px);
+    height: clamp(7px, 1.1vmin, 11px);
+    border-radius: 999px;
+    background: var(--route-color);
+}
+
+.drm-topright-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.1;
+}
+
+.drm-topright-zh {
+    font-family: var(--font-zh);
+    font-size: clamp(0.88rem, 2.1vmin, 1.42rem);
+    font-weight: 800;
+    color: var(--rtrain-ink);
+    white-space: nowrap;
+}
+
+.drm-topright-en {
+    font-family: var(--font-en);
+    font-size: clamp(0.6rem, 1.15vmin, 0.85rem);
+    font-weight: 700;
+    color: #364152;
+    white-space: nowrap;
+}
+
+.drm-svg-stage {
     flex: 1 1 auto;
     min-height: 0;
     width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
-    position: relative;
+    padding: 0 clamp(6px, 1.2vw, 18px);
 }
 
-.drm-rail-container {
-    position: relative;
+#drm-svg-canvas {
     width: 100%;
     height: 100%;
+    display: block;
+    overflow: visible;
+}
+
+/* SVG Typography & Animations inside DRM */
+.svg-zh {
+    font-family: 'DFLiSongHK', 'Noto Serif HK', serif;
+    font-weight: 800;
+    fill: #11161d;
+}
+
+.svg-en {
+    font-family: 'Myriad Pro', 'Noto Sans', sans-serif;
+    font-weight: 700;
+    fill: #242e3a;
+}
+
+.svg-passed {
+    fill: #9aa3ad;
+}
+
+.svg-ic-zh {
+    font-family: 'DFLiSongHK', 'Noto Serif HK', serif;
+    font-weight: 800;
+    fill: #11161d;
+}
+
+.svg-ic-en {
+    font-family: 'Myriad Pro', 'Noto Sans', sans-serif;
+    font-weight: 700;
+    fill: #2c3746;
+}
+
+@keyframes svg-dot-flash {
+    0%, 49% { fill: #ffd000; }
+    50%, 100% { fill: #ffffff; }
+}
+
+.svg-next-flash {
+    animation: svg-dot-flash 1.1s linear infinite;
+}
+
+@keyframes svg-arrow-pulse {
+    0%, 100% { opacity: 0.45; transform: translateX(-3px); }
+    50% { opacity: 1; transform: translateX(3px); }
+}
+
+.svg-arrow-anim {
+    animation: svg-arrow-pulse 1.15s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+/* Authentic Dark Navy Bottom Ticker Bar (#07233a) from the uploaded R-Train video! */
+.drm-navy-ticker {
+    flex: 0 0 auto;
+    min-height: clamp(36px, 14.5%, 64px);
+    width: 100%;
+    background: var(--rtrain-navy-bar);
+    color: #ffffff;
+    padding: clamp(5px, 0.9vh, 10px) clamp(14px, 2.4vw, 34px);
     display: flex;
     align-items: center;
-}
-
-.drm-stations-row {
-    position: relative;
-    width: 100%;
-    display: flex;
-    align-items: stretch;
     justify-content: space-between;
+    gap: 14px;
+    transition: opacity 0.25s ease;
 }
 
-/* Track Bar Layer — positioned cleanly at the exact vertical center of the station circles */
-.drm-line-passed,
-.drm-line-active,
-.drm-line-upcoming {
-    position: absolute;
-    top: var(--track-y, 50%);
-    height: clamp(14px, 2.4vmin, 26px);
-    transform: translateY(-50%);
-    border-radius: 999px;
-    pointer-events: none;
+.drm-navy-ticker.is-hidden {
+    display: none;
 }
 
-.drm-line-passed {
-    background: #9aaec0;
-    z-index: 1;
+.ticker-left-eta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-en);
+    font-size: clamp(0.74rem, 1.55vmin, 1.08rem);
+    font-weight: 800;
+    color: #cbd5e1;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
-.drm-line-upcoming {
+.ticker-plat-dot {
+    width: clamp(20px, 2.6vmin, 28px);
+    height: clamp(20px, 2.6vmin, 28px);
+    border-radius: 50%;
     background: var(--route-color);
-    z-index: 2;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.92em;
+    font-weight: 800;
 }
 
-.drm-line-active {
-    background: var(--route-color);
-    z-index: 3;
+.ticker-plat-dot.dark-text {
+    color: #11161d;
+}
+
+.ticker-center-msg {
+    flex: 1 1 auto;
+    min-width: 0;
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 12px;
+    text-align: center;
     overflow: hidden;
 }
 
-.drm-active-arrow {
+/* Iconic MTR Interchange Line Symbol inside the Dark Navy Bar ([white pill]—color—[yellow pill]) */
+.ticker-ic-symbol {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.ticker-ic-pill-w {
+    width: clamp(8px, 1.1vmin, 13px);
+    height: clamp(18px, 2.8vmin, 28px);
+    border-radius: 999px;
+    background: #ffffff;
+    border: 2px solid #0b1929;
+}
+
+.ticker-ic-bar {
+    width: clamp(22px, 3.2vw, 44px);
+    height: clamp(7px, 1.1vmin, 11px);
+    background: var(--ic-color, #923011);
+    margin: 0 -2px;
+}
+
+.ticker-ic-pill-y {
+    width: clamp(8px, 1.1vmin, 13px);
+    height: clamp(18px, 2.8vmin, 28px);
+    border-radius: 999px;
+    background: var(--rtrain-yellow);
+    border: 2px solid #0b1929;
+}
+
+.ticker-main-text {
+    font-family: var(--font-zh);
+    font-size: clamp(0.95rem, 2.65vmin, 1.85rem);
+    font-weight: 700;
     color: #ffffff;
-    font-family: var(--font-en);
-    font-weight: 800;
-    font-size: clamp(0.85rem, 2.1vmin, 1.45rem);
-    line-height: 1;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
-    animation: mtr-arrow-glide 1.3s ease-in-out infinite;
-}
-
-@keyframes mtr-arrow-glide {
-    0%, 100% { transform: translateX(-4px); opacity: 0.75; }
-    50% { transform: translateX(4px); opacity: 1; }
-}
-
-/* Individual Station Column */
-.drm-stop {
-    position: relative;
-    z-index: 5;
-    flex: 1 1 0;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
-
-/* Upper section: Interchange vertical colored stem + bilingual line name (just like Q-Train_DRM.jpg!) */
-.drm-stop-upper {
-    height: var(--track-y, 50%);
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
-    padding-bottom: clamp(10px, 1.8vmin, 20px);
-    position: relative;
-}
-
-.drm-ic-group {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-}
-
-.drm-ic-labels {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    line-height: 1.12;
-    margin-bottom: 2px;
-}
-
-.drm-ic-zh {
-    font-family: var(--font-zh);
-    font-size: clamp(0.68rem, 1.55vmin, 1.12rem);
-    font-weight: 800;
-    color: var(--mtr-ink);
+    letter-spacing: 0.03em;
+    line-height: 1.2;
     white-space: nowrap;
-}
-
-.drm-ic-en {
-    font-family: var(--font-en);
-    font-size: clamp(0.54rem, 1.02vmin, 0.78rem);
-    font-weight: 600;
-    color: #2c435c;
-    white-space: nowrap;
-}
-
-.drm-ic-stems {
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    gap: 3px;
-}
-
-.drm-ic-stem {
-    width: clamp(8px, 1.25vmin, 15px);
-    height: clamp(22px, 4.4vmin, 46px);
-    border-radius: 999px 999px 0 0;
-    background: var(--ic-color, #002b54);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-
-.drm-stop.state-passed .drm-ic-group {
-    opacity: 0.34;
-    filter: grayscale(0.65);
-}
-
-/* Station Dot (exact Q-Train / R-Train yellow-filled circle with bold navy outline!) */
-.drm-dot-anchor {
-    position: absolute;
-    top: var(--track-y, 50%);
-    left: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 8;
-}
-
-.drm-dot {
-    width: clamp(22px, 3.5vmin, 38px);
-    height: clamp(22px, 3.5vmin, 38px);
-    border-radius: 50%;
-    background: var(--mtr-yellow);
-    border: clamp(3px, 0.45vmin, 5px) solid var(--mtr-ink);
-    box-shadow: 0 2px 6px rgba(0, 20, 45, 0.16);
-    transition: transform 0.25s ease, background-color 0.25s ease;
-}
-
-.drm-stop.state-passed .drm-dot {
-    background: #d5e2ee;
-    border-color: #8296a8;
-    box-shadow: none;
-}
-
-/* Next station flashes yellow <-> crisp white/bright highlight like real Q-Train & R-Train! */
-.drm-stop.state-next .drm-dot {
-    width: clamp(26px, 4.1vmin, 44px);
-    height: clamp(26px, 4.1vmin, 44px);
-    animation: mtr-next-dot-flash 1.15s ease-in-out infinite;
-}
-
-.drm-stop.state-next.is-docked .drm-dot {
-    background: #ffffff;
-    border-color: var(--mtr-ink);
-    box-shadow: 0 0 0 5px var(--mtr-yellow);
-    animation: none;
-}
-
-@keyframes mtr-next-dot-flash {
-    0%, 100% {
-        background: var(--mtr-yellow);
-        box-shadow: 0 0 0 4px rgba(235, 224, 53, 0.45);
-        transform: scale(1.04);
-    }
-    50% {
-        background: #ffffff;
-        box-shadow: 0 0 0 2px rgba(17, 34, 56, 0.18);
-        transform: scale(0.98);
-    }
-}
-
-.drm-stop.state-ellipsis .drm-dot {
-    width: 12px;
-    height: 12px;
-    border: none;
-    background: #ffffff;
-    box-shadow: -14px 0 0 #ffffff, 14px 0 0 #ffffff;
-}
-
-/* Lower section: Station Names below the line */
-.drm-stop-lower {
-    flex: 1 1 auto;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding-top: clamp(18px, 3vmin, 32px);
-    text-align: center;
-    gap: 3px;
-}
-
-.drm-stop-zh {
-    font-family: var(--font-zh);
-    font-size: clamp(1rem, 2.9vmin, 2.2rem);
-    font-weight: 800;
-    color: var(--mtr-ink);
-    line-height: 1.12;
-    white-space: nowrap;
-}
-
-.drm-stop-en {
-    font-family: var(--font-en);
-    font-size: clamp(0.64rem, 1.35vmin, 1.02rem);
-    font-weight: 600;
-    color: #203752;
-    line-height: 1.15;
-    max-width: 12em;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.drm-stop.state-passed .drm-stop-zh,
-.drm-stop.state-passed .drm-stop-en {
-    color: #7d92a6;
-    font-weight: 600;
+.ticker-main-text.is-en {
+    font-family: var(--font-en);
+    letter-spacing: 0.01em;
 }
 
-.drm-stop.state-next .drm-stop-zh {
-    color: #06182c;
-}
-
-.drm-next-pill {
-    margin-top: 5px;
-    display: inline-flex;
+.ticker-main-text.is-bilingual-stack {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 5px;
+    white-space: normal;
+    font-size: clamp(0.68rem, 1.45vmin, 1.02rem);
+    line-height: 1.25;
+}
+
+.ticker-live-ic-eta {
     padding: 2px 9px;
     border-radius: 999px;
-    background: var(--mtr-navy);
-    color: #ffffff;
-    font-size: clamp(0.64rem, 1.2vmin, 0.88rem);
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-/* Dense Full-Line Mode (for 13-27 station full route view) */
-.drm-stations-row.is-dense .drm-dot {
-    width: clamp(14px, 1.9vmin, 22px);
-    height: clamp(14px, 1.9vmin, 22px);
-    border-width: 2.5px;
-}
-
-.drm-stations-row.is-dense .drm-stop.state-next .drm-dot {
-    width: clamp(18px, 2.4vmin, 28px);
-    height: clamp(18px, 2.4vmin, 28px);
-}
-
-.drm-stations-row.is-dense .drm-stop-zh {
-    writing-mode: vertical-rl;
-    text-orientation: upright;
-    font-size: clamp(0.74rem, 1.8vmin, 1.22rem);
-    letter-spacing: 0.04em;
-}
-
-.drm-stations-row.is-dense .drm-stop-en {
-    display: none;
-}
-
-.drm-stations-row.is-dense .drm-ic-en {
-    display: none;
-}
-
-.drm-stations-row.is-dense .drm-ic-zh {
-    font-size: clamp(0.58rem, 1.1vmin, 0.78rem);
-}
-
-.drm-stations-row.is-dense .drm-ic-stem {
-    width: clamp(6px, 0.8vmin, 10px);
-    height: clamp(16px, 2.8vmin, 30px);
-}
-
-.drm-stations-row.is-dense .drm-next-pill {
-    display: none;
-}
-
-/* Bottom subtle live info strip inside DRM */
-.drm-bottom-meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding-top: 8px;
-    border-top: 1px solid rgba(17, 34, 56, 0.1);
-    flex-shrink: 0;
-    flex-wrap: wrap;
-}
-
-.drm-meta-next {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-size: clamp(0.84rem, 1.75vmin, 1.2rem);
-    font-weight: 700;
-    color: var(--mtr-ink);
-}
-
-.drm-meta-next-badge {
-    padding: 3px 10px;
-    border-radius: 6px;
-    background: var(--mtr-navy);
-    color: #ffffff;
-    font-size: 0.88em;
-    font-weight: 700;
-}
-
-.drm-meta-plat {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: clamp(24px, 3vmin, 32px);
-    height: clamp(24px, 3vmin, 32px);
-    border-radius: 50%;
-    background: var(--route-color);
-    color: #ffffff;
+    background: rgba(255, 255, 255, 0.14);
     font-family: var(--font-en);
-    font-weight: 800;
-    font-size: 0.92em;
+    font-size: clamp(0.72rem, 1.4vmin, 0.96rem);
+    font-weight: 700;
+    color: #fde047;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
-.drm-meta-plat.dark-text {
-    color: var(--mtr-ink);
-}
-
-.drm-meta-right {
+.ticker-right-pax {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 3px;
     cursor: pointer;
-}
-
-.mini-pax-strip {
-    display: flex;
-    align-items: center;
-    gap: 4px;
+    flex-shrink: 0;
 }
 
 .mini-pax-cell {
-    width: clamp(18px, 2.3vw, 28px);
-    height: clamp(16px, 2.2vmin, 22px);
-    border-radius: 4px;
-    background: #94a3b8;
+    width: clamp(15px, 1.8vw, 24px);
+    height: clamp(14px, 2vmin, 20px);
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.22);
     color: #ffffff;
     font-family: var(--font-en);
-    font-size: clamp(0.62rem, 1.05vmin, 0.78rem);
+    font-size: clamp(0.58rem, 1vmin, 0.74rem);
     font-weight: 800;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-.mini-pax-cell.is-head {
-    border-top-left-radius: 10px;
-}
-
+.mini-pax-cell.is-head { border-top-left-radius: 8px; }
 .mini-pax-cell.load-L { background: #16a34a; }
 .mini-pax-cell.load-M { background: #f59e0b; color: #1c1917; }
 .mini-pax-cell.load-H { background: #dc2626; }
-.mini-pax-cell.is-first-class { box-shadow: inset 0 0 0 2px #fde047; }
-.mini-pax-cell.is-current { outline: 2px solid var(--mtr-ink); outline-offset: 1px; }
+.mini-pax-cell.is-first-class { box-shadow: inset 0 0 0 1.5px #fde047; }
+.mini-pax-cell.is-current { outline: 2px solid #ffffff; outline-offset: 1px; }
 
 /* =====================================================================
-   VIEW 2: AUTHENTIC MTR R-TRAIN / Q-TRAIN STATION ARRIVAL & MIND-THE-GAP SCREEN
-   PIXEL-FAITHFUL TO USER'S PHOTO `photo-1.jpg` & `Q-Train_door.jpg`!!
+   VIEW 2: AUTHENTIC R-TRAIN STATION ARRIVAL & MIND-THE-GAP / DOOR-CLOSING
+   PIXEL-FAITHFUL TO BOTH USER'S PHOTO `photo-1.jpg` AND THE UPLOADED VIDEO!!
    ===================================================================== */
 #view-arrival {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     padding: 0;
-    background: linear-gradient(180deg, #9cc7f2 0%, #badcf9 58%, #cbe5fc 100%);
+    background: linear-gradient(180deg, #eaeef2 0%, #e4e8ec 100%);
 }
 
-.arrival-top-hint {
+.arrival-top-row {
     position: absolute;
-    top: clamp(10px, 1.8vh, 22px);
-    left: clamp(18px, 3vw, 42px);
-    right: clamp(18px, 3vw, 42px);
+    top: clamp(8px, 1.6vh, 18px);
+    left: clamp(12px, 2vw, 28px);
+    right: clamp(12px, 2vw, 28px);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: clamp(0.78rem, 1.65vmin, 1.15rem);
+    z-index: 4;
+}
+
+.arrival-top-eta {
+    font-family: var(--font-en);
+    font-size: clamp(0.75rem, 1.55vmin, 1.1rem);
     font-weight: 700;
-    color: rgba(17, 34, 56, 0.85);
-    z-index: 3;
-}
-
-.arrival-exit-side-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.arrival-exit-side-tag.opposite {
-    padding: 4px 14px;
+    color: #364152;
+    background: rgba(255, 255, 255, 0.65);
+    padding: 4px 12px;
     border-radius: 999px;
-    background: var(--mtr-yellow);
-    color: var(--mtr-ink);
 }
 
 .arrival-upper-stage {
@@ -663,99 +477,95 @@ html, body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: clamp(26px, 5vh, 52px) clamp(20px, 4vw, 60px) clamp(10px, 2vh, 22px);
-    gap: clamp(10px, 2vh, 22px);
-    position: relative;
+    padding: clamp(28px, 5.5vh, 54px) clamp(20px, 4vw, 60px) clamp(8px, 1.6vh, 18px);
+    gap: clamp(8px, 1.6vh, 18px);
 }
 
-/* Iconic single-line hero: `落馬洲 ○ Lok Ma Chau` (exact match to photo-1.jpg & Q-Train_door.jpg!) */
+/* Iconic single-line hero: `金鐘 ○ Admiralty` / `會展 ○ Exhibition Centre` / `落馬洲 ○ Lok Ma Chau` */
 .arrival-station-hero {
     display: flex;
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
-    gap: clamp(14px, 2.4vw, 34px);
+    gap: clamp(12px, 2.2vw, 30px);
     text-align: center;
 }
 
 .arrival-hero-zh {
     font-family: var(--font-zh);
-    font-size: clamp(2.6rem, 9.2vmin, 6.8rem);
+    font-size: clamp(2.6rem, 9.6vmin, 7rem);
     font-weight: 800;
-    color: var(--mtr-ink);
-    line-height: 1.05;
+    color: var(--rtrain-ink);
+    line-height: 1.04;
     letter-spacing: 0.04em;
 }
 
 .arrival-hero-circle {
-    width: clamp(38px, 6.8vmin, 72px);
-    height: clamp(38px, 6.8vmin, 72px);
+    width: clamp(38px, 7vmin, 76px);
+    height: clamp(38px, 7vmin, 76px);
     border-radius: 50%;
-    border: clamp(4px, 0.65vmin, 7px) solid var(--mtr-ink);
-    background: transparent;
+    border: clamp(4px, 0.65vmin, 7px) solid var(--rtrain-ink);
+    background: #ffffff;
     flex-shrink: 0;
-    transition: background-color 0.25s ease;
 }
 
 .arrival-hero-circle.filled-yellow {
-    background: var(--mtr-yellow);
+    background: var(--rtrain-yellow);
 }
 
 .arrival-hero-circle.flashing {
-    animation: hero-circle-flash 1.1s ease-in-out infinite;
+    animation: hero-circle-flash 1.1s linear infinite;
 }
 
 @keyframes hero-circle-flash {
-    0%, 100% { background: var(--mtr-yellow); }
-    50% { background: transparent; }
+    0%, 49% { background: var(--rtrain-yellow); }
+    50%, 100% { background: #ffffff; }
 }
 
 .arrival-hero-en {
     font-family: var(--font-en);
     font-size: clamp(1.9rem, 6.4vmin, 4.7rem);
     font-weight: 700;
-    font-style: italic;
-    color: var(--mtr-ink);
-    line-height: 1.08;
+    color: var(--rtrain-ink);
+    line-height: 1.06;
     letter-spacing: -0.01em;
 }
 
-/* Live Interchange Strip beneath Station Title when station has interchanges */
+/* Compact live interchange strip when arriving at an interchange station */
 .arrival-ic-strip {
     display: flex;
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
-    gap: clamp(8px, 1.3vw, 16px);
+    gap: clamp(6px, 1vw, 14px);
     max-width: 96%;
 }
 
 .arrival-ic-chip {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    padding: clamp(6px, 1vh, 10px) clamp(12px, 1.6vw, 18px);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.78);
-    backdrop-filter: blur(8px);
-    border: 1.5px solid rgba(17, 34, 56, 0.12);
+    gap: 8px;
+    padding: clamp(4px, 0.7vh, 8px) clamp(10px, 1.3vw, 16px);
+    border-radius: 10px;
+    background: #ffffff;
+    border: 1.5px solid rgba(17, 22, 29, 0.1);
     border-left: 6px solid var(--ic-color, #002b54);
-    color: var(--mtr-ink);
-    box-shadow: 0 4px 14px rgba(0, 30, 60, 0.08);
+    color: var(--rtrain-ink);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
 }
 
 .arrival-ic-line {
     font-family: var(--font-zh);
     font-weight: 800;
-    font-size: clamp(0.86rem, 1.85vmin, 1.25rem);
+    font-size: clamp(0.8rem, 1.65vmin, 1.15rem);
     white-space: nowrap;
 }
 
 .arrival-ic-etas {
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: clamp(0.78rem, 1.55vmin, 1.06rem);
+    gap: 8px;
+    font-size: clamp(0.74rem, 1.45vmin, 1rem);
     font-weight: 700;
     color: #1e3a5f;
 }
@@ -764,9 +574,9 @@ html, body {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 2px 8px;
-    border-radius: 7px;
-    background: rgba(0, 43, 84, 0.08);
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(0, 43, 84, 0.07);
     white-space: nowrap;
 }
 
@@ -776,17 +586,16 @@ html, body {
     color: var(--mtr-navy);
 }
 
-/* Iconic Yellow Bottom Safety Banner (exact match to photo-1.jpg & Q-Train_door.jpg!) */
+/* Authentic Yellow Bottom Strip (#ffd000) — Mind the Gap / Stand Back From Doors! */
 .arrival-yellow-strip {
-    flex: 0 0 clamp(64px, 28%, 160px);
+    flex: 0 0 clamp(58px, 28%, 152px);
     width: 100%;
-    background: linear-gradient(180deg, #dfd42c 0%, #e5da33 100%);
-    border-top: 2px solid rgba(17, 34, 56, 0.1);
-    padding: clamp(8px, 1.5vh, 18px) clamp(20px, 4vw, 56px);
+    background: var(--rtrain-yellow);
+    padding: clamp(6px, 1.2vh, 14px) clamp(18px, 3.6vw, 52px);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: clamp(14px, 2.6vw, 36px);
+    gap: clamp(12px, 2.2vw, 32px);
 }
 
 .arrival-yellow-strip.no-icons {
@@ -794,10 +603,9 @@ html, body {
 }
 
 .gap-icon-svg {
-    width: clamp(44px, 8.8vmin, 96px);
-    height: clamp(44px, 8.8vmin, 96px);
+    width: clamp(42px, 8.6vmin, 92px);
+    height: clamp(42px, 8.6vmin, 92px);
     flex-shrink: 0;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.12));
 }
 
 .arrival-strip-text {
@@ -805,15 +613,15 @@ html, body {
     align-items: baseline;
     justify-content: center;
     flex-wrap: wrap;
-    gap: clamp(12px, 2vw, 28px);
+    gap: clamp(12px, 2vw, 26px);
     text-align: center;
-    color: var(--mtr-ink);
+    color: var(--rtrain-ink);
     flex: 1 1 auto;
 }
 
 .arrival-strip-zh {
     font-family: var(--font-zh);
-    font-size: clamp(1.35rem, 4.6vmin, 3.4rem);
+    font-size: clamp(1.3rem, 4.6vmin, 3.35rem);
     font-weight: 800;
     letter-spacing: 0.03em;
     line-height: 1.1;
@@ -821,71 +629,70 @@ html, body {
 
 .arrival-strip-en {
     font-family: var(--font-en);
-    font-size: clamp(1.05rem, 3.4vmin, 2.55rem);
+    font-size: clamp(1.02rem, 3.4vmin, 2.5rem);
     font-weight: 700;
-    font-style: italic;
     line-height: 1.1;
 }
 
 /* =====================================================================
-   VIEW 3: LIVE INTERCHANGE CONNECTIONS BOARD (Real-Time API)
+   VIEW 3: LIVE INTERCHANGE CONNECTIONS BOARD
    ===================================================================== */
 #view-interchange {
-    padding: clamp(16px, 2.8vh, 32px) clamp(20px, 3.4vw, 48px);
-    gap: clamp(14px, 2.2vh, 24px);
+    padding: clamp(14px, 2.4vh, 28px) clamp(18px, 3vw, 44px);
+    gap: clamp(12px, 1.8vh, 20px);
 }
 
 .ic-board-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    padding-bottom: 12px;
-    border-bottom: 2px solid rgba(17, 34, 56, 0.12);
+    gap: 14px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid rgba(17, 22, 29, 0.12);
     flex-shrink: 0;
 }
 
 .ic-board-title {
     display: flex;
     align-items: baseline;
-    gap: 14px;
+    gap: 12px;
     flex-wrap: wrap;
 }
 
 .ic-board-zh {
     font-family: var(--font-zh);
-    font-size: clamp(1.5rem, 4.2vmin, 2.9rem);
+    font-size: clamp(1.4rem, 3.8vmin, 2.6rem);
     font-weight: 800;
-    color: var(--mtr-ink);
+    color: var(--rtrain-ink);
 }
 
 .ic-board-en {
     font-family: var(--font-en);
-    font-size: clamp(0.95rem, 2.2vmin, 1.55rem);
+    font-size: clamp(0.9rem, 2vmin, 1.45rem);
     font-weight: 700;
-    color: #35506e;
+    color: #3a4a5e;
 }
 
 .ic-board-grid {
     flex: 1 1 auto;
     min-height: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: clamp(12px, 1.8vw, 22px);
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: clamp(10px, 1.6vw, 20px);
     align-content: start;
     overflow-y: auto;
 }
 
 .ic-line-card {
-    background: rgba(255, 255, 255, 0.88);
-    border-radius: 16px;
-    border: 1px solid rgba(17, 34, 56, 0.1);
+    background: #ffffff;
+    border-radius: 14px;
+    border: 1px solid rgba(17, 22, 29, 0.1);
     border-left: 8px solid var(--ic-color, #002b54);
-    padding: clamp(12px, 1.8vh, 20px) clamp(14px, 1.8vw, 22px);
+    padding: clamp(10px, 1.6vh, 18px) clamp(12px, 1.6vw, 20px);
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    box-shadow: 0 6px 20px rgba(0, 30, 60, 0.06);
+    gap: 9px;
+    box-shadow: 0 4px 16px rgba(0, 20, 45, 0.05);
 }
 
 .ic-line-card-head {
@@ -897,21 +704,21 @@ html, body {
 
 .ic-line-name-zh {
     font-family: var(--font-zh);
-    font-size: clamp(1.1rem, 2.5vmin, 1.65rem);
+    font-size: clamp(1.05rem, 2.3vmin, 1.55rem);
     font-weight: 800;
-    color: var(--mtr-ink);
+    color: var(--rtrain-ink);
 }
 
 .ic-line-name-en {
     font-family: var(--font-en);
-    font-size: clamp(0.8rem, 1.5vmin, 1.05rem);
+    font-size: clamp(0.76rem, 1.4vmin, 1rem);
     font-weight: 600;
-    color: #4a6380;
+    color: #4b5c70;
     margin-left: 8px;
 }
 
 .ic-walk-pill {
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     font-weight: 700;
     padding: 3px 9px;
     border-radius: 999px;
@@ -923,81 +730,77 @@ html, body {
 .ic-train-list {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 6px;
 }
 
 .ic-train-item {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 12px;
-    border-radius: 10px;
-    background: #f5f9fd;
-    border: 1px solid rgba(17, 34, 56, 0.07);
+    padding: 7px 11px;
+    border-radius: 9px;
+    background: #f5f7fa;
+    border: 1px solid rgba(17, 22, 29, 0.06);
 }
 
 .ic-train-left {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 9px;
     min-width: 0;
 }
 
 .ic-plat-badge {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     background: var(--ic-color, #002b54);
     color: #ffffff;
     font-family: var(--font-en);
     font-weight: 800;
-    font-size: 0.92rem;
+    font-size: 0.88rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
 }
 
-.ic-plat-badge.dark-text {
-    color: var(--mtr-ink);
-}
+.ic-plat-badge.dark-text { color: var(--rtrain-ink); }
 
 .ic-train-dest-zh {
     font-family: var(--font-zh);
-    font-size: clamp(0.95rem, 2.1vmin, 1.35rem);
+    font-size: clamp(0.92rem, 2vmin, 1.3rem);
     font-weight: 800;
-    color: var(--mtr-ink);
+    color: var(--rtrain-ink);
 }
 
 .ic-train-dest-en {
     font-family: var(--font-en);
-    font-size: clamp(0.75rem, 1.35vmin, 0.96rem);
+    font-size: clamp(0.72rem, 1.3vmin, 0.92rem);
     font-weight: 600;
-    color: #4c6682;
+    color: #4b5c70;
     margin-left: 6px;
 }
 
 .ic-train-min {
     font-family: var(--font-en);
-    font-size: clamp(0.95rem, 2.1vmin, 1.4rem);
+    font-size: clamp(0.92rem, 2vmin, 1.35rem);
     font-weight: 800;
     color: var(--mtr-navy);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
 
-.ic-train-min.imminent {
-    color: #059669;
-}
+.ic-train-min.imminent { color: #16a34a; }
 
 /* =====================================================================
-   VIEW 4: LIVE CAR LOADING (PAXLOAD) — Using mtr-paxload-proxy.oliviar.workers.dev
+   VIEW 4: LIVE CAR LOADING (PAXLOAD)
    ===================================================================== */
 #view-pax {
-    padding: clamp(16px, 2.8vh, 32px) clamp(20px, 3.6vw, 52px);
+    padding: clamp(14px, 2.4vh, 28px) clamp(18px, 3.4vw, 48px);
     justify-content: space-between;
     align-items: center;
-    background: linear-gradient(180deg, #ffffff 0%, #f1f7fd 100%);
+    background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
 }
 
 .pax-header {
@@ -1009,14 +812,14 @@ html, body {
 
 .pax-header-zh {
     font-family: var(--font-zh);
-    font-size: clamp(1.4rem, 4.3vmin, 3rem);
+    font-size: clamp(1.35rem, 4vmin, 2.85rem);
     font-weight: 800;
-    color: var(--mtr-ink);
+    color: var(--rtrain-ink);
 }
 
 .pax-header-en {
     font-family: var(--font-en);
-    font-size: clamp(0.92rem, 2.3vmin, 1.65rem);
+    font-size: clamp(0.9rem, 2.2vmin, 1.55rem);
     font-weight: 600;
     color: #3c5775;
 }
@@ -1048,9 +851,7 @@ html, body {
     max-width: 210px;
 }
 
-.pax-car.is-current {
-    transform: translateY(-6px);
-}
+.pax-car.is-current { transform: translateY(-6px); }
 
 .pax-here-badge {
     padding: 3px 10px;
@@ -1074,9 +875,7 @@ html, body {
     border-top: 5px solid var(--mtr-navy);
 }
 
-.pax-here-empty {
-    height: clamp(20px, 3vh, 30px);
-}
+.pax-here-empty { height: clamp(20px, 3vh, 30px); }
 
 .pax-img-frame {
     width: 100%;
@@ -1096,15 +895,13 @@ html, body {
     object-fit: contain;
 }
 
-.pax-img.is-unknown {
-    filter: grayscale(1) opacity(0.45);
-}
+.pax-img.is-unknown { filter: grayscale(1) opacity(0.45); }
 
 .pax-num {
     font-family: var(--font-en);
-    font-size: clamp(1.35rem, 4vmin, 2.75rem);
+    font-size: clamp(1.3rem, 3.8vmin, 2.65rem);
     font-weight: 800;
-    color: var(--mtr-ink);
+    color: var(--rtrain-ink);
     line-height: 1;
 }
 
@@ -1122,7 +919,7 @@ html, body {
 
 .pax-fc-zh {
     font-family: var(--font-zh);
-    font-size: clamp(0.85rem, 1.85vmin, 1.25rem);
+    font-size: clamp(0.82rem, 1.8vmin, 1.22rem);
     font-weight: 800;
 }
 
@@ -1140,7 +937,7 @@ html, body {
     flex-wrap: wrap;
     gap: 12px;
     padding-top: 10px;
-    border-top: 1.5px solid rgba(17, 34, 56, 0.1);
+    border-top: 1.5px solid rgba(17, 22, 29, 0.1);
 }
 
 .pax-legend {
@@ -1159,12 +956,7 @@ html, body {
     color: #334155;
 }
 
-.pax-dot {
-    width: 15px;
-    height: 15px;
-    border-radius: 4px;
-}
-
+.pax-dot { width: 15px; height: 15px; border-radius: 4px; }
 .pax-dot.sw-L { background: #16a34a; }
 .pax-dot.sw-M { background: #f59e0b; }
 .pax-dot.sw-H { background: #dc2626; }
@@ -1195,26 +987,10 @@ html, body {
     transition: opacity 0.25s ease, visibility 0.25s ease;
 }
 
-#special-banner.visible {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-}
-
-#special-banner.tone-blue {
-    background: linear-gradient(160deg, #002b54 0%, #064078 100%);
-    color: #ffffff;
-}
-
-#special-banner.tone-amber {
-    background: linear-gradient(160deg, #e5da33 0%, #d8cb24 100%);
-    color: var(--mtr-ink);
-}
-
-#special-banner.tone-red {
-    background: linear-gradient(160deg, #991b1b 0%, #dc2626 100%);
-    color: #ffffff;
-}
+#special-banner.visible { opacity: 1; visibility: visible; pointer-events: auto; }
+#special-banner.tone-blue { background: linear-gradient(160deg, #002b54 0%, #064078 100%); color: #ffffff; }
+#special-banner.tone-amber { background: var(--rtrain-yellow); color: var(--rtrain-ink); }
+#special-banner.tone-red { background: linear-gradient(160deg, #991b1b 0%, #dc2626 100%); color: #ffffff; }
 
 .special-zh {
     font-family: var(--font-zh);
@@ -1227,12 +1003,11 @@ html, body {
     font-family: var(--font-en);
     font-size: clamp(1.15rem, 3.2vmin, 2.35rem);
     font-weight: 700;
-    font-style: italic;
     opacity: 0.92;
 }
 
 /* =====================================================================
-   DISCREET FLOATING QUICK DOCK (Fades out automatically for clean display)
+   DISCREET FLOATING QUICK CONTROL DOCK
    ===================================================================== */
 #quick-dock-zone {
     position: fixed;
@@ -1254,7 +1029,7 @@ html, body {
     gap: 5px;
     padding: 6px 10px;
     border-radius: 999px;
-    background: rgba(11, 25, 44, 0.86);
+    background: rgba(11, 25, 44, 0.88);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border: 1px solid rgba(255, 255, 255, 0.16);
@@ -1288,61 +1063,50 @@ html, body {
     transition: background-color 0.18s ease, color 0.18s ease;
 }
 
-.dock-btn:hover {
-    background: rgba(255, 255, 255, 0.15);
-    color: #ffffff;
-}
-
-.dock-btn.active {
-    background: var(--route-color);
-    color: #ffffff;
-}
-
-.dock-sep {
-    width: 1px;
-    height: 16px;
-    background: rgba(255, 255, 255, 0.2);
-    margin: 0 2px;
-}
+.dock-btn:hover { background: rgba(255, 255, 255, 0.15); color: #ffffff; }
+.dock-btn.active { background: var(--route-color); color: #ffffff; }
+.dock-sep { width: 1px; height: 16px; background: rgba(255, 255, 255, 0.2); margin: 0 2px; }
 
 /* =====================================================================
-   SETTINGS OVERLAY MINI PREVIEW (Matches photo-1.jpg!)
+   SETTINGS OVERLAY MINI PREVIEW & LIVE TRAIN PICKER
    ===================================================================== */
 .intro-train-preview {
     width: 100%;
-    border-radius: 14px;
+    border-radius: 12px;
     overflow: hidden;
     border: 3px solid #1c2430;
     box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
 }
 
 .preview-upper {
-    background: linear-gradient(180deg, #9ec9f2 0%, #c6e2fa 100%);
-    padding: 18px 16px 14px;
+    background: #e7ebef;
+    padding: 14px 14px 12px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
 }
 
 .preview-hint {
     align-self: flex-start;
-    font-size: 0.65rem;
-    font-weight: 700;
-    color: #16304c;
-    opacity: 0.78;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--rtrain-green);
+    color: #ffffff;
+    font-size: 0.64rem;
+    font-weight: 800;
 }
 
 .preview-station-line {
     display: flex;
     align-items: center;
     gap: 10px;
-    color: #112238;
+    color: #11161d;
 }
 
 .preview-zh {
     font-family: var(--font-zh);
-    font-size: 1.5rem;
+    font-size: 1.48rem;
     font-weight: 800;
 }
 
@@ -1350,51 +1114,28 @@ html, body {
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    border: 3px solid #112238;
-    background: #ebe035;
+    border: 3px solid #11161d;
+    background: #ffd000;
 }
 
 .preview-en {
     font-family: var(--font-en);
     font-size: 1.12rem;
     font-weight: 700;
-    font-style: italic;
 }
 
 .preview-lower {
-    background: #e3d730;
-    padding: 8px 14px;
+    background: var(--rtrain-yellow);
+    padding: 7px 12px;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
-    color: #112238;
+    color: #11161d;
     font-size: 0.82rem;
     font-weight: 800;
 }
 
-.preview-lower span:last-child {
-    font-style: italic;
-}
-
-@media (max-width: 720px) {
-    .arrival-yellow-strip {
-        padding: 10px 14px;
-        gap: 10px;
-    }
-    .gap-icon-svg {
-        width: 38px;
-        height: 38px;
-    }
-    #quick-dock {
-        max-width: calc(100vw - 16px);
-        overflow-x: auto;
-    }
-}
-
-/* =====================================================================
-   LIVE BOARDABLE TRAIN PICKER (Inside Settings Overlay)
-   ===================================================================== */
 .train-picker-head {
     display: flex;
     align-items: center;
@@ -1412,7 +1153,6 @@ html, body {
     font-size: 0.76rem;
     font-weight: 700;
     cursor: pointer;
-    transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 
 .train-refresh-btn:hover {
@@ -1515,4 +1255,11 @@ html, body {
 .train-pick-card.selected .train-pick-eta {
     background: var(--accent-route, #002b54);
     color: #ffffff;
+}
+
+@media (max-width: 720px) {
+    .ticker-right-pax { display: none; }
+    .arrival-yellow-strip { padding: 8px 14px; gap: 10px; }
+    .gap-icon-svg { width: 36px; height: 36px; }
+    #quick-dock { max-width: calc(100vw - 16px); overflow-x: auto; }
 }

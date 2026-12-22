@@ -323,51 +323,42 @@
 
         <div id="pids-viewport">
             <div id="pids-stage">
-                <!-- VIEW 1: Authentic Q-Train / R-Train Dynamic Route Map (DRM) -->
+                <!-- VIEW 1: Authentic R-Train / Q-Train Dynamic Route Map (DRM) -->
                 <section id="view-drm" class="pids-view active" aria-label="Dynamic Route Map">
-                    <div class="drm-top-bar">
-                        <div class="drm-line-legend">
-                            <div class="drm-legend-line">
-                                <span class="drm-legend-bar" aria-hidden="true"></span>
-                                <div class="drm-legend-text">
-                                    <span id="drm-legend-zh" class="drm-legend-zh">東鐵綫</span>
-                                    <span id="drm-legend-en" class="drm-legend-en">East Rail Line</span>
-                                </div>
-                            </div>
-                            <div class="drm-legend-ic">
-                                <span class="drm-legend-ic-pill" aria-hidden="true"></span>
-                                <div class="drm-legend-ic-text">
-                                    <span>轉綫站</span>
-                                    <span>Interchange</span>
-                                </div>
-                            </div>
+                    <div id="drm-top-row" class="drm-top-row">
+                        <div id="drm-door-capsule" class="exit-side-pill this-side">
+                            <span class="exit-pill-zh">請由此門落車</span>
+                            <span class="exit-pill-en">Please exit this side</span>
                         </div>
-
-                        <div id="drm-door-capsule" class="drm-door-capsule">
-                            <span class="drm-door-capsule-zh">請由此門落車</span>
-                            <span class="drm-door-capsule-en">Please exit this side</span>
+                        <div class="drm-topright-line">
+                            <span class="drm-topright-swatch" aria-hidden="true"></span>
+                            <div class="drm-topright-text">
+                                <span id="drm-legend-zh" class="drm-topright-zh">東鐵綫</span>
+                                <span id="drm-legend-en" class="drm-topright-en">East Rail Line</span>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="drm-track-area">
-                        <div class="drm-rail-container">
-                            <div id="drm-stations-row" class="drm-stations-row"></div>
-                        </div>
+                    <div class="drm-svg-stage">
+                        <svg id="drm-svg-canvas" viewBox="0 0 1280 260" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Dynamic Route Map"></svg>
                     </div>
 
-                    <div class="drm-bottom-meta">
-                        <div id="drm-meta-next" class="drm-meta-next"></div>
-                        <div class="drm-meta-right" data-dock-action="view" data-dock-value="PAX_LOAD" title="点击查看详细车厢载客量">
-                            <div id="drm-mini-pax" class="mini-pax-strip"></div>
-                        </div>
+                    <!-- Authentic Dark Navy Bottom Info Bar (#07233a) cycling Interchange / Mind-the-Gap / Branch / Terminus notices -->
+                    <div id="drm-navy-ticker" class="drm-navy-ticker">
+                        <div id="ticker-left-eta" class="ticker-left-eta"></div>
+                        <div id="ticker-center-msg" class="ticker-center-msg"></div>
+                        <div id="drm-mini-pax" class="ticker-right-pax" data-dock-action="view" data-dock-value="PAX_LOAD" title="点击查看详细车厢载客量"></div>
                     </div>
                 </section>
 
-                <!-- VIEW 2: Authentic MTR R-Train / Q-Train Station Arrival & Mind-the-Gap Screen -->
+                <!-- VIEW 2: Authentic R-Train / Q-Train Station Arrival & Mind-the-Gap / Door-Closing Screen -->
                 <section id="view-arrival" class="pids-view" aria-label="Station Arrival Display">
-                    <div class="arrival-top-hint">
-                        <span id="arrival-exit-tag" class="arrival-exit-side-tag">請由此門落車  Please exit this side</span>
-                        <span id="arrival-top-right"></span>
+                    <div class="arrival-top-row">
+                        <div id="arrival-exit-pill" class="exit-side-pill this-side">
+                            <span class="exit-pill-zh">請由此門落車</span>
+                            <span class="exit-pill-en">Please exit this side</span>
+                        </div>
+                        <span id="arrival-top-right" class="arrival-top-eta"></span>
                     </div>
 
                     <div class="arrival-upper-stage">

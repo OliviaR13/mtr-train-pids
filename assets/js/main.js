@@ -45,6 +45,8 @@ const state = {
     apiSource: null,
     terminated: false,
     statusNote: '',
+    isZoomIntro: false,
+    zoomIntroUntilMs: 0,
     interchangeSchedules: [],
     activeView: DisplayView.DRM,
     lastViewSwitchAt: Date.now(),
@@ -172,6 +174,8 @@ async function pollLiveFollower(force = false) {
         applySnapshot(snapshot);
         if (stationChanged) {
             state.manualPhaseOverride = null;
+            state.zoomIntroUntilMs = Date.now() + 5500;
+            state.isZoomIntro = true;
             SETTINGS.station = state.stations[state.nextIndex];
             save();
             window.dispatchEvent(new CustomEvent('train-state-synced'));
@@ -192,20 +196,31 @@ function tickSimulation() {
     const speed = Math.max(1, Number(SETTINGS.simSpeed) || 1);
     state.simElapsedSec += speed;
 
-    if (state.simElapsedSec < 14) {
+    if (state.simElapsedSec < 5) {
         state.phase = JourneyPhase.CRUISING;
-        state.remainingSec = Math.max(45, Math.round((14 - state.simElapsedSec) * 8));
+        state.isZoomIntro = true;
+        state.zoomIntroUntilMs = Date.now() + 2000;
+        state.remainingSec = Math.max(60, Math.round((16 - state.simElapsedSec) * 8));
         state.ttnt = Math.ceil(state.remainingSec / 60);
-    } else if (state.simElapsedSec < 22) {
+    } else if (state.simElapsedSec < 16) {
+        state.phase = JourneyPhase.CRUISING;
+        state.isZoomIntro = false;
+        state.zoomIntroUntilMs = 0;
+        state.remainingSec = Math.max(45, Math.round((16 - state.simElapsedSec) * 8));
+        state.ttnt = Math.ceil(state.remainingSec / 60);
+    } else if (state.simElapsedSec < 24) {
         state.phase = JourneyPhase.ARRIVING;
-        state.remainingSec = Math.max(11, Math.round((22 - state.simElapsedSec) * 4));
+        state.isZoomIntro = false;
+        state.remainingSec = Math.max(11, Math.round((24 - state.simElapsedSec) * 4));
         state.ttnt = 1;
-    } else if (state.simElapsedSec < 31) {
+    } else if (state.simElapsedSec < 33) {
         state.phase = JourneyPhase.DOCKED;
+        state.isZoomIntro = false;
         state.remainingSec = 0;
         state.ttnt = 0;
-    } else if (state.simElapsedSec < 36) {
+    } else if (state.simElapsedSec < 38) {
         state.phase = JourneyPhase.DEPARTING;
+        state.isZoomIntro = false;
         state.remainingSec = 0;
         state.ttnt = 0;
     } else {
@@ -220,6 +235,8 @@ function tickSimulation() {
         }
         SETTINGS.station = state.stations[state.nextIndex];
         state.phase = JourneyPhase.CRUISING;
+        state.isZoomIntro = true;
+        state.zoomIntroUntilMs = Date.now() + 5500;
         state.remainingSec = 120;
         state.ttnt = 2;
         state.paxLoad = generateSimPaxLoad(state.carCount);
@@ -272,6 +289,8 @@ async function stepStation(delta) {
     const target = Math.max(0, Math.min(state.stations.length - 1, state.nextIndex + delta));
     if (target === state.nextIndex) return;
     state.manualPhaseOverride = null;
+    state.isZoomIntro = true;
+    state.zoomIntroUntilMs = Date.now() + 5000;
     SETTINGS.station = state.stations[target];
     save();
     window.dispatchEvent(new CustomEvent('train-state-synced'));
@@ -317,6 +336,8 @@ function cycleManualPhase() {
     const next = order[(order.indexOf(state.phase) + 1) % order.length];
     state.phase = next;
     state.manualPhaseOverride = next;
+    state.isZoomIntro = false;
+    state.zoomIntroUntilMs = 0;
     if (next === JourneyPhase.CRUISING) { state.ttnt = 2; state.remainingSec = 110; }
     else if (next === JourneyPhase.ARRIVING) { state.ttnt = 1; state.remainingSec = 28; }
     else { state.ttnt = 0; state.remainingSec = 0; }
@@ -383,6 +404,11 @@ function setupKeyboardShortcuts() {
             else cycleManualPhase();
         } else if (e.key.toLowerCase() === 'p') cycleManualPhase();
         else if (e.key.toLowerCase() === 'r') boardReturnTrip();
+        else if (e.key.toLowerCase() === 'z') {
+            state.isZoomIntro = !state.isZoomIntro;
+            state.zoomIntroUntilMs = state.isZoomIntro ? Date.now() + 60000 : 0;
+            UI.render(state);
+        }
         else if (e.key.toLowerCase() === 'b') handleDockAction('bezel');
         else if (e.key.toLowerCase() === 's' || e.key === ',') handleDockAction('settings');
     });
@@ -391,6 +417,8 @@ function setupKeyboardShortcuts() {
 async function onJourneyConfigChanged() {
     state.manualPhaseOverride = null;
     state.simElapsedSec = 0;
+    state.isZoomIntro = false;
+    state.zoomIntroUntilMs = 0;
 
     if (SETTINGS.mode === 'LIVE') {
         await startLiveFollowing();
@@ -400,6 +428,8 @@ async function onJourneyConfigChanged() {
         state.hasFullPaxLoad = true;
         state.paxIsSimulated = true;
         state.phase = JourneyPhase.CRUISING;
+        state.isZoomIntro = true;
+        state.zoomIntroUntilMs = Date.now() + 5000;
         state.remainingSec = 110;
         state.ttnt = 2;
         updateAutoView(true);
@@ -423,6 +453,10 @@ function init() {
     if (params.has('view')) SETTINGS.displayView = params.get('view').toUpperCase();
     if (params.has('train')) SETTINGS.selectedTrainIndex = Math.max(0, parseInt(params.get('train'), 10) || 0);
     if (params.has('bezel')) SETTINGS.cabinBezel = params.get('bezel') === '1';
+    if (params.has('zoom')) {
+        state.isZoomIntro = params.get('zoom') === '1';
+        state.zoomIntroUntilMs = state.isZoomIntro ? Date.now() + 60000 : 0;
+    }
 
     UI.setup({ onDockAction: handleDockAction });
     setupKeyboardShortcuts();
@@ -436,6 +470,10 @@ function init() {
     // 1-second tick for real-time sub-minute countdown + automatic door cycle & handover
     setInterval(() => {
         if (SETTINGS.mode === 'LIVE') {
+            if (state.isZoomIntro && state.zoomIntroUntilMs > 0 && Date.now() >= state.zoomIntroUntilMs) {
+                state.isZoomIntro = false;
+                state.zoomIntroUntilMs = 0;
+            }
             if (!state.manualPhaseOverride) {
                 const { needImmediatePoll } = follower.tick();
                 applySnapshot(follower.getSnapshot());
