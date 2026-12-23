@@ -41,10 +41,10 @@ function formatEtaLabel(ttnt, phase, remainingSec = null, terminated = false) {
     if (terminated) return { zh: '已抵達終點站', en: 'Terminus' };
     if (phase === JourneyPhase.DOCKED) return { zh: '現正停靠', en: 'Now at' };
     if (phase === JourneyPhase.DEPARTING) return { zh: '正在開出', en: 'Departing' };
-    if (phase === JourneyPhase.ARRIVING || (ttnt <= 1 && (remainingSec == null || remainingSec <= 42))) {
+    if (phase === JourneyPhase.ARRIVING) {
         return { zh: '即將抵達', en: 'Arriving' };
     }
-    if (remainingSec != null && remainingSec > 42) {
+    if (remainingSec != null && remainingSec > 0) {
         const mmss = formatCountdownSec(remainingSec);
         return { zh: `約 ${mmss}`, en: `~${mmss}` };
     }
@@ -53,7 +53,9 @@ function formatEtaLabel(ttnt, phase, remainingSec = null, terminated = false) {
 
 function formatInterchangeEta(train) {
     if (!train) return '--';
-    if (train.ttnt <= 1) return train.timeType === 'D' ? '正在離開' : '即將抵達';
+    // Match mtr-pids-zh-cn (b9f508a): heavy-rail ttnt === 0 is always Departing even when EAL timetype='A'
+    if (train.ttnt === 0) return '正在離開';
+    if (train.ttnt === 1) return (train.isDeparture || train.timeType === 'D') ? '正在離開' : '即將抵達';
     return `${train.ttnt} 分鐘`;
 }
 
@@ -1861,7 +1863,6 @@ class TrainPidsUI {
 
     renderPaxLoad(state, route) {
         const consist = document.getElementById('pax-consist');
-        const note = document.getElementById('pax-source-note');
         if (!consist) return;
 
         const carCount = state.carCount || route.carCount;
@@ -1894,18 +1895,6 @@ class TrainPidsUI {
             `;
         }
         consist.innerHTML = html;
-
-        if (note) {
-            if (state.hasFullPaxLoad) {
-                note.textContent = SETTINGS.mode === 'SIM' && state.paxIsSimulated
-                    ? '模擬載客量數據 · Simulated car loading'
-                    : '實時載客量 · mtr-paxload-proxy.oliviar.workers.dev';
-            } else if (state.apiSource === 'data.gov.hk') {
-                note.textContent = '目前使用 data.gov.hk 後備源（未含載客量，請於 Worker CORS 白名單加入目前網域）';
-            } else {
-                note.textContent = '此路綫或班次暫未提供實時載客量資料 · Car loading unavailable';
-            }
-        }
     }
 
     renderSpecialBanner(state) {

@@ -4,8 +4,7 @@ import { getDirectionalInterchanges, getInterchanges, getRoute, getStation } fro
 
 const PRIMARY_URLS = [
     'https://mtr-paxload-proxy.oliviar.workers.dev?line={rt}&sta={stn}&lang=zh',
-    'https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line={rt}&sta={stn}',
-    'https://rp.lx86.workers.dev/mtr?line={rt}&sta={stn}'
+    'https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line={rt}&sta={stn}'
 ];
 
 const DELAY_STATUS_URL = 'https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line={rt}&sta={stn}';
@@ -23,13 +22,29 @@ function buildUrl(template, line, sta) {
 
 function parseTimestamp(str) {
     if (!str || typeof str !== 'string') return null;
-    const d = new Date(`${str.replace(' ', 'T')}+08:00`);
+    const trimmed = str.trim();
+    if (!trimmed || trimmed === '-') return null;
+    const d = new Date(`${trimmed.replace(' ', 'T')}+08:00`);
     return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function normalizeEntries(rawList, routeCode, direction, sysTime, isDelay) {
+function compareScheduleEntries(a, b) {
+    if (a.ttnt !== b.ttnt) return a.ttnt - b.ttnt;
+    return a.seq - b.seq;
+}
+
+function isRouteTerminus(route, sta) {
+    if (!route?.directionInfo) return false;
+    for (const term of route.directionInfo) {
+        if (String(term).split(';').includes(sta)) return true;
+    }
+    return false;
+}
+
+function normalizeEntries(rawList, routeCode, sta, direction, sysTime, isDelay, fetchedAt) {
     if (!Array.isArray(rawList)) return [];
     const route = getRoute(routeCode);
+    const isTermini = isRouteTerminus(route, sta);
 
     return rawList
         .filter(entry => {
@@ -42,7 +57,7 @@ function normalizeEntries(rawList, routeCode, direction, sysTime, isDelay) {
         .map(entry => {
             const arrTime = parseTimestamp(entry.time);
             const parsedTtnt = parseInt(entry.ttnt, 10);
-            let ttnt = Number.isFinite(parsedTtnt) && parsedTtnt >= 0
+            const ttnt = Number.isFinite(parsedTtnt) && parsedTtnt >= 0
                 ? parsedTtnt
                 : (arrTime && sysTime ? Math.max(Math.ceil((arrTime - sysTime) / 60000), 0) : 0);
 
@@ -52,7 +67,29 @@ function normalizeEntries(rawList, routeCode, direction, sysTime, isDelay) {
                 ? parsedLength
                 : (paxLoad && paxLoad.length > 1 ? paxLoad.length : route.carCount);
 
-            const timeType = typeof entry.timeType === 'string' ? entry.timeType.trim().toUpperCase() : '';
+            /* Official Open Data spec uses lowercase `timetype`; internal/proxy feed uses camelCase `timeType` */
+            const rawTimeType = entry.timeType ?? entry.timetype;
+            const timeType = typeof rawTimeType === 'string' ? rawTimeType.trim().toUpperCase() : '';
+            let isDeparture = isTermini;
+            if (timeType === 'A') {
+                isDeparture = false;
+            } else if (timeType === 'D') {
+                isDeparture = true;
+            }
+
+            /* Server-clock-compensated arrival timestamp so device clock skew never disagrees with MTR ttnt */
+            let deltaMs = (arrTime && sysTime)
+                ? (arrTime.getTime() - sysTime.getTime())
+                : (arrTime ? (arrTime.getTime() - fetchedAt) : ttnt * 60_000);
+            if (ttnt === 0) {
+                deltaMs = Math.min(Math.max(deltaMs, -10_000), 10_000);
+            } else if (ttnt === 1) {
+                // Keep ttnt=1 within imminent window even when feed timestamps are rounded to whole minutes
+                if (deltaMs > 58_000) deltaMs = 42_000;
+                else if (deltaMs < 12_000) deltaMs = 20_000;
+            }
+            const localArrMs = fetchedAt + deltaMs;
+
             const firstClassCar = route.firstClassCar ? route.firstClassCar[direction] ?? null : null;
 
             return {
@@ -62,9 +99,11 @@ function normalizeEntries(rawList, routeCode, direction, sysTime, isDelay) {
                 plat: String(entry.plat ?? ''),
                 ttnt,
                 arrTime,
+                localArrMs,
                 timeStr: entry.time ?? '',
                 timeType, // 'A' = Arriving, 'D' = Departing, '' = unknown
-                route: (entry.route ?? '').trim(), // e.g. 'RAC' on EAL
+                isDeparture,
+                route: (entry.route ?? '').trim().toUpperCase(), // e.g. 'RAC' on EAL
                 paxLoad,
                 hasFullPaxLoad: Boolean(paxLoad && paxLoad.length >= Math.min(3, carCount)),
                 carCount,
@@ -74,7 +113,7 @@ function normalizeEntries(rawList, routeCode, direction, sysTime, isDelay) {
                 source: entry.source ?? '-'
             };
         })
-        .sort((a, b) => a.ttnt - b.ttnt || a.seq - b.seq);
+        .sort(compareScheduleEntries);
 }
 
 /**
@@ -96,7 +135,7 @@ export async function fetchStationSchedule(line, sta, { ttl = CACHE_TTL_MS, incl
         let delayPromise = null;
         if (includeDelayCheck) {
             const delayUrl = buildUrl(DELAY_STATUS_URL, line, sta);
-            delayPromise = fetch(delayUrl)
+            delayPromise = fetch(delayUrl, { cache: 'no-cache' })
                 .then(res => (res.ok ? res.json() : null))
                 .catch(() => null);
         }
@@ -111,7 +150,7 @@ export async function fetchStationSchedule(line, sta, { ttl = CACHE_TTL_MS, incl
             }
             const url = buildUrl(template, line, sta);
             try {
-                const res = await fetch(url);
+                const res = await fetch(url, { cache: 'no-cache' });
                 if (!res.ok) continue;
                 const json = await res.json();
                 if (json && typeof json === 'object') {
@@ -153,9 +192,10 @@ export async function fetchStationSchedule(line, sta, { ttl = CACHE_TTL_MS, incl
             }
         }
 
+        const fetchedAt = Date.now();
         const bucket = rawData.data?.[key] ?? null;
-        const sysTime = parseTimestamp(bucket?.sys_time || rawData.sys_time);
-        const currTime = parseTimestamp(bucket?.curr_time || rawData.curr_time);
+        const sysTime = parseTimestamp(rawData.sys_time) ?? parseTimestamp(bucket?.sys_time);
+        const currTime = parseTimestamp(rawData.curr_time) ?? parseTimestamp(bucket?.curr_time);
 
         const result = {
             ok: rawData.status !== 0 && bucket != null,
@@ -168,9 +208,9 @@ export async function fetchStationSchedule(line, sta, { ttl = CACHE_TTL_MS, incl
             message: rawData.message ?? '',
             sysTime,
             currTime,
-            UP: bucket ? normalizeEntries(bucket.UP, line, 'UP', sysTime, isDelay) : [],
-            DOWN: bucket ? normalizeEntries(bucket.DOWN, line, 'DOWN', sysTime, isDelay) : [],
-            fetchedAt: Date.now()
+            UP: bucket ? normalizeEntries(bucket.UP, line, sta, 'UP', sysTime, isDelay, fetchedAt) : [],
+            DOWN: bucket ? normalizeEntries(bucket.DOWN, line, sta, 'DOWN', sysTime, isDelay, fetchedAt) : [],
+            fetchedAt
         };
 
         scheduleCache.set(key, {

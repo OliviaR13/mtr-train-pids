@@ -10,7 +10,7 @@ const LANG = {
             en: 'English'
         },
         disclaimer: '此网页与香港铁路有限公司无任何关联。基于 OliviaR13/mtr-pids-zh-cn 设计风格构建。',
-        sources: '实时数据来源：mtr-paxload-proxy.oliviar.workers.dev · data.gov.hk',
+        sources: '实时数据来源：香港铁路开放数据 (data.gov.hk) · 香港天文台',
         oss: '参考项目 mtr-pids-zh-cn'
     },
     settings: {

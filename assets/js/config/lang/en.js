@@ -10,7 +10,7 @@ const LANG = {
             en: 'English'
         },
         disclaimer: 'This project is not affiliated with MTR Corporation Limited. Styled after OliviaR13/mtr-pids-zh-cn.',
-        sources: 'Live data: mtr-paxload-proxy.oliviar.workers.dev · data.gov.hk',
+        sources: 'Live data: MTR Open Data (data.gov.hk) · HKO',
         oss: 'Reference: mtr-pids-zh-cn'
     },
     settings: {

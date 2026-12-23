@@ -147,12 +147,10 @@ const app = createApp({
 
         function formatTrainEta(train) {
             if (train.ttnt === 0) {
-                return train.timeType === 'D'
-                    ? t('settings.sections.train.departing_now')
-                    : t('settings.sections.train.arriving_now');
+                return t('settings.sections.train.departing_now');
             }
             if (train.ttnt === 1) {
-                return train.timeType === 'D'
+                return (train.isDeparture || train.timeType === 'D')
                     ? t('settings.sections.train.departing_now')
                     : t('settings.sections.train.arriving_now');
             }

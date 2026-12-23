@@ -872,58 +872,59 @@ html, body {
    VIEW 4: LIVE CAR LOADING (PAXLOAD)
    ===================================================================== */
 #view-pax {
-    padding: clamp(14px, 2.4vh, 28px) clamp(18px, 3.4vw, 48px);
-    justify-content: space-between;
+    padding: clamp(16px, 3vh, 34px) clamp(18px, 3.4vw, 48px);
+    justify-content: center;
     align-items: center;
-    background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+    gap: clamp(10px, 2vh, 22px);
+    background: #ffffff;
 }
 
 .pax-header {
     text-align: center;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
 }
 
 .pax-header-zh {
     font-family: var(--font-zh);
-    font-size: clamp(1.35rem, 4vmin, 2.85rem);
-    font-weight: 800;
-    color: var(--rtrain-ink);
+    font-size: clamp(1.35rem, 4.1vmin, 2.95rem);
+    font-weight: 700;
+    color: #1a2b42;
 }
 
 .pax-header-en {
     font-family: var(--font-en);
-    font-size: clamp(0.9rem, 2.2vmin, 1.55rem);
+    font-size: clamp(0.9rem, 2.3vmin, 1.65rem);
     font-weight: 600;
-    color: #3c5775;
+    color: #1a2b42;
 }
 
 .pax-consist {
     width: 100%;
     max-width: 1380px;
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
-    gap: clamp(5px, 0.9vw, 14px);
-    padding: 8px 0;
+    gap: clamp(6px, 0.95vw, 14px);
+    padding: 4px 0 8px;
 }
 
 .pax-car {
     flex: 1 1 0;
     min-width: 0;
-    max-width: 170px;
+    max-width: 175px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: clamp(5px, 0.9vh, 11px);
+    gap: clamp(6px, 1.1vh, 13px);
     transition: transform 0.25s ease;
 }
 
 .pax-car.is-head {
-    flex: 1.24 1 0;
-    max-width: 210px;
+    flex: 1.25 1 0;
+    max-width: 215px;
 }
 
 .pax-car.is-current { transform: translateY(-6px); }
@@ -931,7 +932,7 @@ html, body {
 .pax-here-badge {
     padding: 3px 10px;
     border-radius: 999px;
-    background: var(--mtr-navy);
+    background: #1a2b42;
     color: #ffffff;
     font-size: clamp(0.64rem, 1.25vmin, 0.88rem);
     font-weight: 800;
@@ -947,7 +948,7 @@ html, body {
     transform: translateX(-50%);
     border-left: 5px solid transparent;
     border-right: 5px solid transparent;
-    border-top: 5px solid var(--mtr-navy);
+    border-top: 5px solid #1a2b42;
 }
 
 .pax-here-empty { height: clamp(20px, 3vh, 30px); }
@@ -959,8 +960,8 @@ html, body {
 }
 
 .pax-car.is-current .pax-img-frame {
-    background: rgba(0, 43, 84, 0.08);
-    box-shadow: 0 0 0 3px var(--mtr-navy);
+    background: rgba(26, 43, 66, 0.06);
+    box-shadow: 0 0 0 3px #1a2b42;
 }
 
 .pax-img {
@@ -974,9 +975,9 @@ html, body {
 
 .pax-num {
     font-family: var(--font-en);
-    font-size: clamp(1.3rem, 3.8vmin, 2.65rem);
-    font-weight: 800;
-    color: var(--rtrain-ink);
+    font-size: clamp(1.4rem, 4.1vmin, 2.9rem);
+    font-weight: 700;
+    color: #1a2b42;
     line-height: 1;
 }
 
@@ -984,62 +985,23 @@ html, body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 3px 9px;
-    border-radius: 7px;
-    background: #fef3c7;
-    border: 1.5px solid #f59e0b;
-    color: #92400e;
-    line-height: 1.1;
+    justify-content: center;
+    color: #1a2b42;
+    line-height: 1.12;
 }
 
 .pax-fc-zh {
     font-family: var(--font-zh);
-    font-size: clamp(0.82rem, 1.8vmin, 1.22rem);
-    font-weight: 800;
+    font-size: clamp(0.92rem, 2.2vmin, 1.55rem);
+    font-weight: 700;
+    white-space: nowrap;
 }
 
 .pax-fc-en {
     font-family: var(--font-en);
-    font-size: clamp(0.58rem, 0.95vmin, 0.74rem);
-    font-weight: 700;
-}
-
-.pax-footer {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding-top: 10px;
-    border-top: 1.5px solid rgba(17, 22, 29, 0.1);
-}
-
-.pax-legend {
-    display: flex;
-    align-items: center;
-    gap: clamp(12px, 2vw, 26px);
-    flex-wrap: wrap;
-}
-
-.pax-legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: clamp(0.76rem, 1.45vmin, 0.98rem);
-    font-weight: 700;
-    color: #334155;
-}
-
-.pax-dot { width: 15px; height: 15px; border-radius: 4px; }
-.pax-dot.sw-L { background: #16a34a; }
-.pax-dot.sw-M { background: #f59e0b; }
-.pax-dot.sw-H { background: #dc2626; }
-
-.pax-source-note {
-    font-size: clamp(0.72rem, 1.3vmin, 0.9rem);
+    font-size: clamp(0.56rem, 1.05vmin, 0.82rem);
     font-weight: 600;
-    color: #64748b;
+    white-space: nowrap;
 }
 
 /* =====================================================================
