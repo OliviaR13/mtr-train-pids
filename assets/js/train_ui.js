@@ -187,9 +187,9 @@ function svgRacecourseArc(xLeftSta, xFot, xRightSta, trackY, opts) {
     const xRight = Math.max(xLeftSta, xRightSta);
     const xL = (xLeft + xFot) / 2;
     const xR = (xFot + xRight) / 2;
-    const arcY = trackY - (isZoom ? 84 : 56);
-    const rCorner = Math.min(isZoom ? 26 : 18, Math.max(6, Math.floor((xR - xL) / 2) - 2));
-    const strokeW = isZoom ? 19 : 13;
+    const arcY = trackY - (isZoom ? 80 : 50);
+    const rCorner = Math.min(isZoom ? 22 : 14, Math.max(6, Math.floor((xR - xL) / 2) - 4));
+    const strokeW = isZoom ? 21 : 16;
     const passedCol = '#939ca6';
     const activeCol = '#53b7e8';
     const isPassedArch = racState === 'passed';
@@ -198,7 +198,6 @@ function svgRacecourseArc(xLeftSta, xFot, xRightSta, trackY, opts) {
     const r = isZoom ? 19 : 14;
     const zhSize = isZoom ? 28 : 20;
     const enSize = isZoom ? 15.5 : 11.5;
-    const arrowScale = isZoom ? 1.2 : 0.95;
 
     let archPaths = '';
     let arrowSvg = '';
@@ -212,26 +211,32 @@ function svgRacecourseArc(xLeftSta, xFot, xRightSta, trackY, opts) {
                   fill="none" stroke="${rightHalfCol}" stroke-width="${strokeW}" stroke-linecap="butt"/>
         `;
         if (isAtRac) {
-            arrowSvg = svgDirectionArrow(xL, (trackY + arcY) / 2 + 2, -90, isZoom ? 1.1 : 0.85);
+            arrowSvg = svgDirectionArrow(xL, (trackY + arcY) / 2 + 2, -90, isZoom ? 1.05 : 0.8);
         } else if (isLeavingRac) {
-            arrowSvg = svgDirectionArrow(xR, (trackY + arcY) / 2 + 2, 90, isZoom ? 1.1 : 0.85);
+            arrowSvg = svgDirectionArrow(xR, (trackY + arcY) / 2 + 2, 90, isZoom ? 1.05 : 0.8);
         }
     } else {
-        const strokeCol = isPassedArch ? passedCol : activeCol;
-        const dashAttr = isZoom ? 'stroke-dasharray="32 14" stroke-linecap="butt"' : 'stroke-dasharray="22 10" stroke-linecap="butt"';
+        // Authentic compact, chunky, symmetric 4-segment dashed U-arch (greyed out since this train does not stop at Racecourse)
+        const stubBase = trackY - (isZoom ? 13 : 11);
+        const stubTop = trackY - (isZoom ? 30 : 20);
+        const elbowStart = stubTop - (isZoom ? 14 : 8);
         archPaths = `
-            <path d="M ${xL} ${trackY} L ${xL} ${arcY + rCorner} Q ${xL} ${arcY} ${xL + rCorner} ${arcY} L ${xR - rCorner} ${arcY} Q ${xR} ${arcY} ${xR} ${arcY + rCorner} L ${xR} ${trackY}"
-                  fill="none" stroke="${strokeCol}" stroke-width="${strokeW}" ${dashAttr}/>
+            <path d="M ${xL} ${stubBase} L ${xL} ${stubTop}" fill="none" stroke="${passedCol}" stroke-width="${strokeW}" stroke-linecap="butt"/>
+            <path d="M ${xL} ${elbowStart} L ${xL} ${arcY + rCorner} Q ${xL} ${arcY} ${xL + rCorner} ${arcY} L ${xFot} ${arcY}"
+                  fill="none" stroke="${passedCol}" stroke-width="${strokeW}" stroke-linecap="butt"/>
+            <path d="M ${xFot} ${arcY} L ${xR - rCorner} ${arcY} Q ${xR} ${arcY} ${xR} ${arcY + rCorner} L ${xR} ${elbowStart}"
+                  fill="none" stroke="${passedCol}" stroke-width="${strokeW}" stroke-linecap="butt"/>
+            <path d="M ${xR} ${stubTop} L ${xR} ${stubBase}" fill="none" stroke="${passedCol}" stroke-width="${strokeW}" stroke-linecap="butt"/>
         `;
     }
 
-    const racDotPassed = !viaRac ? isPassedArch : (isPassedArch || isLeavingRac);
-    const racFill = viaRac && !racDotPassed
+    const racDotInactive = !viaRac || isPassedArch || isLeavingRac;
+    const racFill = viaRac && !racDotInactive
         ? (isAtRac && isDocked ? '#ffffff' : '#ffd000')
         : '#ffffff';
-    const racStroke = racDotPassed ? '#7c8691' : '#0f1419';
+    const racStroke = racDotInactive ? '#7c8691' : '#0f1419';
     const racFlash = viaRac && isAtRac && !isDocked ? ' svg-next-flash' : '';
-    const passedCls = racDotPassed ? ' svg-passed' : '';
+    const passedCls = racDotInactive ? ' svg-passed' : '';
 
     return {
         xL,
@@ -241,8 +246,8 @@ function svgRacecourseArc(xLeftSta, xFot, xRightSta, trackY, opts) {
                 ${archPaths}
                 ${arrowSvg}
                 <circle cx="${xFot}" cy="${arcY}" r="${r}" fill="${racFill}" stroke="${racStroke}" stroke-width="${isZoom ? 4.5 : 3.5}" class="${racFlash}"/>
-                <text x="${xFot}" y="${arcY - r - (isZoom ? 28 : 20)}" text-anchor="middle" class="svg-zh${passedCls}" font-size="${zhSize}">馬場 <tspan font-size="${Math.round(zhSize * 0.72)}">(只限賽馬日)</tspan></text>
-                <text x="${xFot}" y="${arcY - r - (isZoom ? 9 : 6)}" text-anchor="middle" class="svg-en${passedCls}" font-size="${enSize}">Racecourse (Race days only)</text>
+                <text x="${xFot}" y="${arcY - r - (isZoom ? 28 : 18)}" text-anchor="middle" class="svg-zh${passedCls}" font-size="${zhSize}">馬場 <tspan font-size="${Math.round(zhSize * 0.72)}">(只限賽馬日)</tspan></text>
+                <text x="${xFot}" y="${arcY - r - (isZoom ? 9 : 5)}" text-anchor="middle" class="svg-en${passedCls}" font-size="${enSize}">Racecourse (Race days only)</text>
             </g>
         `
     };
@@ -405,8 +410,7 @@ function buildDrmSvgContent(state, route, isZoomMode) {
 
         // Dashed bypassed Fo Tan mainline segment + Racecourse U-arch
         if (racBypassGap) {
-            const fotDashCol = racBypassGap.racState === 'passed' || racBypassGap.racState === 'leaving_rac' ? passedColor : routeColor;
-            trackLayer += `<line x1="${racBypassGap.xL}" y1="${trackY}" x2="${racBypassGap.xR}" y2="${trackY}" stroke="${fotDashCol}" stroke-width="${barH - 8}" stroke-dasharray="14 10" stroke-linecap="butt"/>`;
+            trackLayer += `<line x1="${racBypassGap.xL}" y1="${trackY}" x2="${racBypassGap.xR}" y2="${trackY}" stroke="${passedColor}" stroke-width="${barH - 8}" stroke-dasharray="14 10" stroke-linecap="butt"/>`;
         }
         if (racArchSvg) {
             trackLayer += racArchSvg;
@@ -425,11 +429,11 @@ function buildDrmSvgContent(state, route, isZoomMode) {
 
             const lowActive = !toLmc;
             const lmcActive = toLmc;
-            const lowCol = (!lowActive && atBranchLeg) ? passedColor : routeColor;
-            const lmcCol = (!lmcActive && atBranchLeg) ? passedColor : routeColor;
+            const lowCol = lowActive ? routeColor : passedColor;
+            const lmcCol = lmcActive ? routeColor : passedColor;
 
-            trackLayer += `<path d="M ${xShs} ${trackY} L ${xBend} ${yLmc} L ${xForkEnd} ${yLmc}" fill="none" stroke="${lmcCol}" stroke-width="${barH - 4}" ${lmcActive ? 'stroke-linecap="round"' : 'stroke-dasharray="36 16" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
-            trackLayer += `<path d="M ${xShs} ${trackY} L ${xBend} ${yLow} L ${xForkEnd} ${yLow}" fill="none" stroke="${lowCol}" stroke-width="${barH - 4}" ${lowActive ? 'stroke-linecap="round"' : 'stroke-dasharray="36 16" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+            trackLayer += `<path d="M ${xShs} ${trackY} L ${xBend} ${yLmc} L ${xForkEnd} ${yLmc}" fill="none" stroke="${lmcCol}" stroke-width="${barH - 4}" ${lmcActive ? 'stroke-linecap="round"' : 'stroke-dasharray="32 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+            trackLayer += `<path d="M ${xShs} ${trackY} L ${xBend} ${yLow} L ${xForkEnd} ${yLow}" fill="none" stroke="${lowCol}" stroke-width="${barH - 4}" ${lowActive ? 'stroke-linecap="round"' : 'stroke-dasharray="32 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
 
             if (atBranchLeg) {
                 const targetY = toLmc ? yLmc : yLow;
@@ -464,8 +468,8 @@ function buildDrmSvgContent(state, route, isZoomMode) {
             const lowCol = (lowActive && (onForkLeg || atOrigin)) ? routeColor : passedColor;
             const lmcCol = (lmcActive && (onForkLeg || atOrigin)) ? routeColor : passedColor;
 
-            trackLayer += `<path d="M ${xBranch} ${yLow} L ${xBend} ${yLow} L ${xShs} ${trackY - 10}" fill="none" stroke="${lowCol}" stroke-width="${barH - 4}" ${lowActive ? 'stroke-linecap="round"' : 'stroke-dasharray="36 16" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
-            trackLayer += `<path d="M ${xBranch} ${yLmc} L ${xBend} ${yLmc} L ${xShs} ${trackY + 10}" fill="none" stroke="${lmcCol}" stroke-width="${barH - 4}" ${lmcActive ? 'stroke-linecap="round"' : 'stroke-dasharray="36 16" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+            trackLayer += `<path d="M ${xBranch} ${yLow} L ${xBend} ${yLow} L ${xShs} ${trackY - 10}" fill="none" stroke="${lowCol}" stroke-width="${barH - 4}" ${lowActive ? 'stroke-linecap="round"' : 'stroke-dasharray="32 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+            trackLayer += `<path d="M ${xBranch} ${yLmc} L ${xBend} ${yLmc} L ${xShs} ${trackY + 10}" fill="none" stroke="${lmcCol}" stroke-width="${barH - 4}" ${lmcActive ? 'stroke-linecap="round"' : 'stroke-dasharray="32 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
 
             if (onForkLeg) {
                 const startY = fromLmc ? yLmc : yLow;
@@ -492,15 +496,14 @@ function buildDrmSvgContent(state, route, isZoomMode) {
             const yDn = trackY + 76;
             const toLhp = state.destCode === 'LHP';
             const tkoGlobalIdx = mainStart + mainSlice.length - 1;
-            const atBranchLeg = nextIdx > tkoGlobalIdx;
 
             const poaActive = !toLhp;
             const lhpActive = toLhp;
-            const poaCol = (!poaActive && atBranchLeg) ? passedColor : routeColor;
-            const lhpCol = (!lhpActive && atBranchLeg) ? passedColor : routeColor;
+            const poaCol = poaActive ? routeColor : passedColor;
+            const lhpCol = lhpActive ? routeColor : passedColor;
 
-            trackLayer += `<path d="M ${xTko} ${trackY - 8} L ${xBend} ${yUp} L ${xPoa} ${yUp}" fill="none" stroke="${poaCol}" stroke-width="${barH - 4}" ${poaActive ? 'stroke-linecap="round"' : 'stroke-dasharray="34 16" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
-            trackLayer += `<path d="M ${xTko} ${trackY + 8} L ${xBend} ${yDn} L ${xPoa} ${yDn}" fill="none" stroke="${lhpCol}" stroke-width="${barH - 4}" ${lhpActive ? 'stroke-linecap="round"' : 'stroke-dasharray="34 16" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+            trackLayer += `<path d="M ${xTko} ${trackY - 8} L ${xBend} ${yUp} L ${xPoa} ${yUp}" fill="none" stroke="${poaCol}" stroke-width="${barH - 4}" ${poaActive ? 'stroke-linecap="round"' : 'stroke-dasharray="30 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+            trackLayer += `<path d="M ${xTko} ${trackY + 8} L ${xBend} ${yDn} L ${xPoa} ${yDn}" fill="none" stroke="${lhpCol}" stroke-width="${barH - 4}" ${lhpActive ? 'stroke-linecap="round"' : 'stroke-dasharray="30 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
 
             const hahPassed = poaActive && nextIdx > tkoGlobalIdx + 1;
             const hahNext = poaActive && nextIdx === tkoGlobalIdx + 1;
@@ -733,8 +736,7 @@ function buildDrmSvgContent(state, route, isZoomMode) {
 
     // Dashed bypassed Fo Tan horizontal segment + Racecourse U-arch
     if (racBypassGap) {
-        const fotDashCol = racBypassGap.racState === 'passed' || racBypassGap.racState === 'leaving_rac' ? passedColor : routeColor;
-        trackLayer += `<line x1="${racBypassGap.xL}" y1="${trackY}" x2="${racBypassGap.xR}" y2="${trackY}" stroke="${fotDashCol}" stroke-width="${barH - 8}" stroke-dasharray="8 6" stroke-linecap="butt"/>`;
+        trackLayer += `<line x1="${racBypassGap.xL}" y1="${trackY}" x2="${racBypassGap.xR}" y2="${trackY}" stroke="${passedColor}" stroke-width="${barH - 8}" stroke-dasharray="8 6" stroke-linecap="butt"/>`;
     }
     if (racArchSvg) {
         trackLayer += racArchSvg;
@@ -753,11 +755,11 @@ function buildDrmSvgContent(state, route, isZoomMode) {
 
         const lowActive = !toLmc;
         const lmcActive = toLmc;
-        const lowCol = (!lowActive && atBranchLeg) ? passedColor : routeColor;
-        const lmcCol = (!lmcActive && atBranchLeg) ? passedColor : routeColor;
+        const lowCol = lowActive ? routeColor : passedColor;
+        const lmcCol = lmcActive ? routeColor : passedColor;
 
-        trackLayer += `<path d="M ${xShs} ${trackY - 10} L ${xBend} ${yLmc} L ${xBranch} ${yLmc}" fill="none" stroke="${lmcCol}" stroke-width="${barH - 2}" ${lmcActive ? 'stroke-linecap="round"' : 'stroke-dasharray="34 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
-        trackLayer += `<path d="M ${xShs} ${trackY + 10} L ${xBend} ${yLow} L ${xBranch} ${yLow}" fill="none" stroke="${lowCol}" stroke-width="${barH - 2}" ${lowActive ? 'stroke-linecap="round"' : 'stroke-dasharray="34 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+        trackLayer += `<path d="M ${xShs} ${trackY - 10} L ${xBend} ${yLmc} L ${xBranch} ${yLmc}" fill="none" stroke="${lmcCol}" stroke-width="${barH - 2}" ${lmcActive ? 'stroke-linecap="round"' : 'stroke-dasharray="28 12" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+        trackLayer += `<path d="M ${xShs} ${trackY + 10} L ${xBend} ${yLow} L ${xBranch} ${yLow}" fill="none" stroke="${lowCol}" stroke-width="${barH - 2}" ${lowActive ? 'stroke-linecap="round"' : 'stroke-dasharray="28 12" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
 
         if (atBranchLeg) {
             const startY = toLmc ? trackY - 10 : trackY + 10;
@@ -772,10 +774,10 @@ function buildDrmSvgContent(state, route, isZoomMode) {
         const lowDocked = lowActive && atBranchLeg && isDocked;
         const lowFlash = lowActive && atBranchLeg && !isDocked;
         const lmcFlash = lmcActive && atBranchLeg && !isDocked;
-        overlayLayer += `<circle cx="${xBranch}" cy="${yLmc}" r="${dotR}" fill="${lmcActive && !lmcDocked ? '#ffd000' : '#ffffff'}" stroke="${lmcActive ? '#000000' : (atBranchLeg ? passedStroke : '#0f1419')}" stroke-width="3.8" class="${lmcFlash ? 'svg-next-flash' : ''}"/>`;
-        overlayLayer += `<circle cx="${xBranch}" cy="${yLow}" r="${dotR}" fill="${lowActive && !lowDocked ? '#ffd000' : '#ffffff'}" stroke="${lowActive ? '#000000' : (atBranchLeg ? passedStroke : '#0f1419')}" stroke-width="3.8" class="${lowFlash ? 'svg-next-flash' : ''}"/>`;
-        overlayLayer += svgStationLabel(xBranch, yLmc + 38, 'LMC', !lmcActive && atBranchLeg, 22, 12);
-        overlayLayer += svgStationLabel(xBranch, yLow + 38, 'LOW', !lowActive && atBranchLeg, 22, 12);
+        overlayLayer += `<circle cx="${xBranch}" cy="${yLmc}" r="${dotR}" fill="${lmcActive && !lmcDocked ? '#ffd000' : '#ffffff'}" stroke="${lmcActive ? '#000000' : passedStroke}" stroke-width="3.8" class="${lmcFlash ? 'svg-next-flash' : ''}"/>`;
+        overlayLayer += `<circle cx="${xBranch}" cy="${yLow}" r="${dotR}" fill="${lowActive && !lowDocked ? '#ffd000' : '#ffffff'}" stroke="${lowActive ? '#000000' : passedStroke}" stroke-width="3.8" class="${lowFlash ? 'svg-next-flash' : ''}"/>`;
+        overlayLayer += svgStationLabel(xBranch, yLmc + 38, 'LMC', !lmcActive, 22, 12);
+        overlayLayer += svgStationLabel(xBranch, yLow + 38, 'LOW', !lowActive, 22, 12);
     }
 
     // EAL DOWN Left-Side Mirrored Y-Fork (upper 羅湖 LOW / lower 落馬洲 LMC -> 上水 SHS)
@@ -796,8 +798,8 @@ function buildDrmSvgContent(state, route, isZoomMode) {
         const lowCol = (lowActive && (onForkLeg || atOrigin)) ? routeColor : passedColor;
         const lmcCol = (lmcActive && (onForkLeg || atOrigin)) ? routeColor : passedColor;
 
-        trackLayer += `<path d="M ${xBranch} ${yLow} L ${xBend} ${yLow} L ${xShs} ${trackY - 10}" fill="none" stroke="${lowCol}" stroke-width="${barH - 2}" ${lowActive ? 'stroke-linecap="round"' : 'stroke-dasharray="30 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
-        trackLayer += `<path d="M ${xBranch} ${yLmc} L ${xBend} ${yLmc} L ${xShs} ${trackY + 10}" fill="none" stroke="${lmcCol}" stroke-width="${barH - 2}" ${lmcActive ? 'stroke-linecap="round"' : 'stroke-dasharray="30 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+        trackLayer += `<path d="M ${xBranch} ${yLow} L ${xBend} ${yLow} L ${xShs} ${trackY - 10}" fill="none" stroke="${lowCol}" stroke-width="${barH - 2}" ${lowActive ? 'stroke-linecap="round"' : 'stroke-dasharray="28 12" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+        trackLayer += `<path d="M ${xBranch} ${yLmc} L ${xBend} ${yLmc} L ${xShs} ${trackY + 10}" fill="none" stroke="${lmcCol}" stroke-width="${barH - 2}" ${lmcActive ? 'stroke-linecap="round"' : 'stroke-dasharray="28 12" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
 
         if (onForkLeg) {
             const startY = fromLmc ? yLmc : yLow;
@@ -828,15 +830,14 @@ function buildDrmSvgContent(state, route, isZoomMode) {
         const yDn = 238;
         const toLhp = state.destCode === 'LHP';
         const tkoGlobalIdx = mainOffset + n - 1;
-        const atBranchLeg = nextIdx > tkoGlobalIdx;
 
         const poaActive = !toLhp;
         const lhpActive = toLhp;
-        const poaCol = (!poaActive && atBranchLeg) ? passedColor : routeColor;
-        const lhpCol = (!lhpActive && atBranchLeg) ? passedColor : routeColor;
+        const poaCol = poaActive ? routeColor : passedColor;
+        const lhpCol = lhpActive ? routeColor : passedColor;
 
-        trackLayer += `<path d="M ${xTko} ${trackY - 8} L ${xBend} ${yUp} L ${xPoa} ${yUp}" fill="none" stroke="${poaCol}" stroke-width="${barH - 2}" ${poaActive ? 'stroke-linecap="round"' : 'stroke-dasharray="30 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
-        trackLayer += `<path d="M ${xTko} ${trackY + 8} L ${xBend} ${yDn} L ${xPoa} ${yDn}" fill="none" stroke="${lhpCol}" stroke-width="${barH - 2}" ${lhpActive ? 'stroke-linecap="round"' : 'stroke-dasharray="30 14" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+        trackLayer += `<path d="M ${xTko} ${trackY - 8} L ${xBend} ${yUp} L ${xPoa} ${yUp}" fill="none" stroke="${poaCol}" stroke-width="${barH - 2}" ${poaActive ? 'stroke-linecap="round"' : 'stroke-dasharray="26 12" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
+        trackLayer += `<path d="M ${xTko} ${trackY + 8} L ${xBend} ${yDn} L ${xPoa} ${yDn}" fill="none" stroke="${lhpCol}" stroke-width="${barH - 2}" ${lhpActive ? 'stroke-linecap="round"' : 'stroke-dasharray="26 12" stroke-linecap="butt"'} stroke-linejoin="round"/>`;
 
         const hahPassed = poaActive && nextIdx > tkoGlobalIdx + 1;
         const hahNext = poaActive && nextIdx === tkoGlobalIdx + 1;
