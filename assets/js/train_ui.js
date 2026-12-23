@@ -116,47 +116,213 @@ function svgStationLabel(x, y, code, isPassed, zhSize, enSize, anchor = 'middle'
 }
 
 /**
- * Helper to draw authentic vertical colored interchange stem(s) rising flush UP from behind the station dot.
- * Passed stations NEVER show interchange stems (exact pixel match to uploaded R-Train video!).
+ * Precomputes active interchange metadata & collision-free horizontal side (+1 right, -1 left)
+ * for every station in a visible DRM slice.
+ * - Single-line interchanges keep the classic vertical stem rising straight up.
+ * - Multi-line interchanges (2+ lines, e.g. ADM / CEN / HOK) use the authentic MTR tall vertical
+ *   rounded capsule with horizontal colored bars + bilingual labels stacked on the side (default RIGHT,
+ *   flipped LEFT when the right neighbor also has active interchanges so adjacent hubs like CEN & ADM never collide).
+ * - Passed stations NEVER show stems or tall capsules.
  */
-function svgInterchangeStems(x, trackY, routeCode, code, isPassed, isZoom) {
+function computeMultiInterchangeSides(stationList, offsetIdx, routeCode, nextIdx, isViaRac) {
+    const meta = stationList.map((code, i) => {
+        const globalIdx = offsetIdx + i;
+        const isBypassedFot = isViaRac && code === 'FOT';
+        const isPassed = globalIdx < nextIdx || isBypassedFot;
+        const interchanges = isPassed ? [] : getInterchanges(routeCode, code).slice(0, 3);
+        return {
+            interchanges,
+            isMulti: interchanges.length >= 2,
+            side: 1,
+            tightNeighbor: false,
+            singleLabelAlign: 'middle'
+        };
+    });
+
+    for (let i = 0; i < meta.length; i++) {
+        if (!meta[i].isMulti) continue;
+        const hasRightIc = i + 1 < meta.length && meta[i + 1].interchanges.length > 0;
+        const hasLeftIc = i - 1 >= 0 && meta[i - 1].interchanges.length > 0;
+        const rightIsMulti = i + 1 < meta.length && meta[i + 1].isMulti;
+        const leftIsMulti = i - 1 >= 0 && meta[i - 1].isMulti;
+
+        if (i === meta.length - 1) {
+            // Rightmost terminus (e.g. ADM on EAL/SIL DOWN, CEN on TWL DOWN, HOK on TCL/AEL DOWN)
+            meta[i].side = 1;
+        } else if (hasRightIc && !hasLeftIc) {
+            // Flip LEFT into empty space (e.g. CEN before ADM on ISL/TWL UP, ADM before CEN on ISL DOWN, HOK before KOW on TCL/AEL UP)
+            meta[i].side = -1;
+        } else if (rightIsMulti && !leftIsMulti) {
+            // Between a single-line interchange on the left and a multi-line hub on the right (e.g. ADM on TWL DOWN)
+            meta[i].side = -1;
+            meta[i].tightNeighbor = hasLeftIc;
+        } else if (hasRightIc && hasLeftIc) {
+            // Sandwiched on both sides (e.g. ADM on TWL UP before leaving CEN)
+            meta[i].side = 1;
+            meta[i].tightNeighbor = true;
+        } else {
+            meta[i].side = 1;
+        }
+    }
+
+    // Align single-line interchange labels away from any adjacent multi-line hub pointing toward them (e.g. TST beside ADM on TWL)
+    for (let i = 0; i < meta.length; i++) {
+        if (meta[i].interchanges.length !== 1) continue;
+        if (i + 1 < meta.length && meta[i + 1].isMulti && meta[i + 1].side === -1) {
+            meta[i].singleLabelAlign = 'end';
+        } else if (i - 1 >= 0 && meta[i - 1].isMulti && meta[i - 1].side === 1) {
+            meta[i].singleLabelAlign = 'start';
+        }
+    }
+
+    return meta;
+}
+
+/**
+ * Shared pixel geometry for a multi-line tall vertical interchange capsule and its horizontal colored bars.
+ */
+function getMultiInterchangeMetrics(count, trackY, isZoom, dotR, side, tightNeighbor, step) {
+    if (isZoom) {
+        const pillW = 36;
+        const pillRx = pillW / 2;
+        const stubH = 20;
+        const rowStep = count >= 3 ? 40 : 46;
+        const y0 = trackY - 35;
+        const compact = tightNeighbor && step > 0 && step < 195;
+        const stubExtend = compact ? 32 : 48;
+        const labelGap = compact ? 5 : 8;
+        const zhSize = compact ? 15.5 : 20;
+        const enSize = compact ? 10 : 13;
+        const maxLabelW = compact ? Math.max(48, step - stubExtend - labelGap - 20) : 0;
+        const yTop = y0 - (count - 1) * rowStep;
+        return {
+            pillW,
+            pillRx,
+            pillTop: yTop - pillRx,
+            pillBottom: trackY + 21,
+            strokeW: 4.8,
+            stubH,
+            stubRx: stubH / 2,
+            stubExtend,
+            labelGap,
+            rowStep,
+            y0,
+            zhSize,
+            enSize,
+            maxLabelW,
+            side
+        };
+    }
+
+    const pillW = Math.round(dotR * 1.85);
+    const pillRx = pillW / 2;
+    const stubH = dotR < 12 ? 11 : 14;
+    const rowStep = count >= 3 ? 28 : 32;
+    const y0 = trackY - 26;
+    const compact = tightNeighbor && step > 0 && step < 130;
+    const stubExtend = compact ? 20 : 32;
+    const labelGap = compact ? 3 : 6;
+    const zhSize = compact ? 11 : 14.5;
+    const enSize = compact ? 7.6 : 9.5;
+    const maxLabelW = compact ? Math.max(26, step - stubExtend - labelGap - 14) : 0;
+    const yTop = y0 - (count - 1) * rowStep;
+    return {
+        pillW,
+        pillRx,
+        pillTop: yTop - pillRx,
+        pillBottom: trackY + dotR,
+        strokeW: 3.8,
+        stubH,
+        stubRx: stubH / 2,
+        stubExtend,
+        labelGap,
+        rowStep,
+        y0,
+        zhSize,
+        enSize,
+        maxLabelW,
+        side
+    };
+}
+
+/**
+ * Helper to draw authentic interchange stems/bars behind station dots/capsules.
+ * - Single-line interchange: vertical colored rounded stem rising UP from behind the circular dot.
+ * - Multi-line interchange (2+ lines, e.g. ADM): horizontal colored rounded stubs sticking out sideways
+ *   from behind the tall vertical capsule, stacked bottom-to-top with bilingual line names beside each stub.
+ * - Passed stations NEVER show interchange stems.
+ */
+function svgInterchangeStems(x, trackY, routeCode, code, isPassed, isZoom, icEntry = null, dotR = 14, step = 0) {
     if (isPassed) return '';
 
-    const interchanges = getInterchanges(routeCode, code);
-    if (interchanges.length === 0) return '';
+    const visible = icEntry ? icEntry.interchanges : getInterchanges(routeCode, code).slice(0, 3);
+    if (visible.length === 0) return '';
 
-    const visible = interchanges.slice(0, 3);
-    const multi = visible.length >= 3;
+    if (visible.length >= 2) {
+        const side = icEntry ? icEntry.side : 1;
+        const tightNeighbor = icEntry ? icEntry.tightNeighbor : false;
+        const m = getMultiInterchangeMetrics(visible.length, trackY, isZoom, dotR, side, tightNeighbor, step);
+        const anchor = side > 0 ? 'start' : 'end';
+        const labelX = x + side * (m.stubExtend + m.labelGap);
+
+        let bars = '';
+        let labels = '';
+        visible.forEach((ic, idx) => {
+            const cy = m.y0 - idx * m.rowStep;
+            const color = ic.isLRT ? '#d3a809' : getRoute(ic.line).color;
+            const rectX = side > 0 ? x : x - m.stubExtend;
+            bars += `<rect x="${rectX}" y="${cy - m.stubH / 2}" width="${m.stubExtend}" height="${m.stubH}" rx="${m.stubRx}" fill="${color}"/>`;
+
+            const icRoute = ic.isLRT ? { name: '輕鐵|Light Rail' } : getRoute(ic.line);
+            const { zh, en } = splitBilingual(icRoute.name);
+            const zhY = cy - (isZoom ? 2 : 1);
+            const enY = cy + (isZoom ? 14 : 10);
+
+            const estZhW = zh.length * m.zhSize * 1.02;
+            const estEnW = en.length * m.enSize * 0.56;
+            const zhFit = m.maxLabelW > 0 && estZhW > m.maxLabelW ? ` textLength="${m.maxLabelW.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : '';
+            const enFit = m.maxLabelW > 0 && estEnW > m.maxLabelW ? ` textLength="${m.maxLabelW.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : '';
+
+            labels += `
+                <text x="${labelX}" y="${zhY}" text-anchor="${anchor}" class="svg-ic-zh" font-size="${m.zhSize}"${zhFit}>${escapeHtml(zh)}</text>
+                <text x="${labelX}" y="${enY}" text-anchor="${anchor}" class="svg-ic-en" font-size="${m.enSize}"${enFit}>${escapeHtml(en)}</text>
+            `;
+        });
+
+        return `<g>${bars}${labels}</g>`;
+    }
+
+    // Single-line interchange: classic vertical rounded stem rising UP from behind the station dot
+    const ic = visible[0];
     const stemW = isZoom ? 24 : 16;
-    const stemH = isZoom ? (multi ? 46 : 66) : (multi ? 34 : 52);
-    const gap = isZoom ? 5 : 3;
-    const totalW = visible.length * stemW + (visible.length - 1) * gap;
-    const startX = x - totalW / 2;
+    const stemH = isZoom ? 66 : 52;
     const stemTop = trackY - stemH;
+    const color = ic.isLRT ? '#d3a809' : getRoute(ic.line).color;
+    const stem = `<rect x="${x - stemW / 2}" y="${stemTop}" width="${stemW}" height="${stemH}" rx="${stemW / 2}" fill="${color}"/>`;
 
-    let stems = '';
-    visible.forEach((ic, idx) => {
-        const color = ic.isLRT ? '#d3a809' : getRoute(ic.line).color;
-        const sx = startX + idx * (stemW + gap);
-        stems += `<rect x="${sx}" y="${stemTop}" width="${stemW}" height="${stemH}" rx="${stemW / 2}" fill="${color}"/>`;
-    });
+    const zhSize = isZoom ? 21 : 15.5;
+    const enSize = isZoom ? 14.5 : 10.5;
+    const baseY = stemTop - 8;
+    const icRoute = ic.isLRT ? { name: '輕鐵|Light Rail' } : getRoute(ic.line);
+    const { zh, en } = splitBilingual(icRoute.name);
+    const align = icEntry?.singleLabelAlign || 'middle';
+    const labelX = align === 'end' ? (x + stemW / 2) : (align === 'start' ? (x - stemW / 2) : x);
+    const label = `
+        <text x="${labelX}" y="${baseY - enSize - 2}" text-anchor="${align}" class="svg-ic-zh" font-size="${zhSize}">${escapeHtml(zh)}</text>
+        <text x="${labelX}" y="${baseY}" text-anchor="${align}" class="svg-ic-en" font-size="${enSize}">${escapeHtml(en)}</text>
+    `;
 
-    const zhSize = isZoom ? (multi ? 14.5 : 21) : (multi ? 11 : 15.5);
-    const enSize = isZoom ? (multi ? 10 : 14.5) : (multi ? 7.8 : 10.5);
-    const lineStep = isZoom ? (multi ? 30 : 38) : (multi ? 24 : 29);
-    const baseGap = multi ? 4 : 8;
-    let labels = '';
-    visible.forEach((ic, idx) => {
-        const icRoute = ic.isLRT ? { name: '輕鐵|Light Rail' } : getRoute(ic.line);
-        const { zh, en } = splitBilingual(icRoute.name);
-        const baseY = stemTop - baseGap - (visible.length - 1 - idx) * lineStep;
-        labels += `
-            <text x="${x}" y="${baseY - enSize - 2}" text-anchor="middle" class="svg-ic-zh" font-size="${zhSize}">${escapeHtml(zh)}</text>
-            <text x="${x}" y="${baseY}" text-anchor="middle" class="svg-ic-en" font-size="${enSize}">${escapeHtml(en)}</text>
-        `;
-    });
+    return `<g>${stem}${label}</g>`;
+}
 
-    return `<g>${stems}${labels}</g>`;
+/**
+ * Draws the authentic tall vertical rounded station capsule for multi-line interchanges (e.g. ADM / CEN / HOK).
+ */
+function svgMultiInterchangePill(x, trackY, count, isZoom, dotR, isNext, isDocked) {
+    const m = getMultiInterchangeMetrics(count, trackY, isZoom, dotR, 1, false, 0);
+    const fillCol = isNext && isDocked ? '#ffffff' : '#ffd000';
+    const flashCls = isNext && !isDocked ? 'svg-next-flash' : '';
+    return `<rect x="${x - m.pillRx}" y="${m.pillTop}" width="${m.pillW}" height="${m.pillBottom - m.pillTop}" rx="${m.pillRx}" fill="${fillCol}" stroke="#000000" stroke-width="${m.strokeW}" class="${flashCls}"/>`;
 }
 
 /**
@@ -352,8 +518,11 @@ function buildDrmSvgContent(state, route, isZoomMode) {
             mainStart = start + tkoPos;
         }
 
-        const padL = hasEalDownFork ? 290 : (hasTklDownFork ? 340 : (mainSlice.length <= 2 ? 320 : 152));
-        const padR = hasEalUpFork ? 290 : (hasTklUpFork ? 340 : (mainSlice.length <= 2 ? 320 : 152));
+        const icMeta = computeMultiInterchangeSides(mainSlice, mainStart, state.route, nextIdx, isViaRac);
+        let padL = hasEalDownFork ? 290 : (hasTklDownFork ? 340 : (mainSlice.length <= 2 ? 320 : 152));
+        let padR = hasEalUpFork ? 290 : (hasTklUpFork ? 340 : (mainSlice.length <= 2 ? 320 : 152));
+        if (icMeta[0]?.isMulti && icMeta[0].side === -1) padL = Math.max(padL, 215);
+        if (icMeta[mainSlice.length - 1]?.isMulti && icMeta[mainSlice.length - 1].side === 1) padR = Math.max(padR, 215);
         const step = mainSlice.length > 1 ? (W - padL - padR) / (mainSlice.length - 1) : 0;
         const xs = mainSlice.map((_, i) => padL + i * step);
         const relNextMain = nextIdx - mainStart;
@@ -577,15 +746,15 @@ function buildDrmSvgContent(state, route, isZoomMode) {
             overlayLayer += svgStationLabel(xPoa, yDn + 46, 'LHP', !lhpIsNext, 26, 15);
         }
 
-        // Interchange stems behind station circles
+        // Interchange stems/bars behind station circles/capsules
         mainSlice.forEach((code, i) => {
             const globalIdx = mainStart + i;
             const isBypassedFot = isViaRac && code === 'FOT';
             const isPassed = globalIdx < nextIdx || isBypassedFot;
-            trackLayer += svgInterchangeStems(xs[i], trackY, state.route, code, isPassed, true);
+            trackLayer += svgInterchangeStems(xs[i], trackY, state.route, code, isPassed, true, icMeta[i], 21, step);
         });
 
-        // Station dots & labels
+        // Station dots/capsules & labels
         mainSlice.forEach((code, i) => {
             const globalIdx = mainStart + i;
             const isBypassedFot = isViaRac && code === 'FOT';
@@ -602,6 +771,9 @@ function buildDrmSvgContent(state, route, isZoomMode) {
                 const flashCls = isNext && !isDocked ? 'svg-next-flash' : '';
                 overlayLayer += `<rect x="${x - 16}" y="${trackY - 40}" width="32" height="76" rx="16" fill="${fillCol}" stroke="${isPassed ? passedStroke : '#000000'}" stroke-width="4.5" class="${flashCls}"/>`;
                 overlayLayer += svgStationLabel(x, trackY + 66, code, isPassed, 34, 18.5);
+            } else if (icMeta[i]?.isMulti) {
+                overlayLayer += svgMultiInterchangePill(x, trackY, icMeta[i].interchanges.length, true, 21, isNext, isDocked);
+                overlayLayer += svgStationLabel(x, trackY + 56, code, isPassed, 36, 19.5);
             } else {
                 const r = 21;
                 const fillCol = isPassed ? '#ffffff' : (isNext && isDocked ? '#ffffff' : '#ffd000');
@@ -674,8 +846,11 @@ function buildDrmSvgContent(state, route, isZoomMode) {
     }
 
     const n = mainList.length;
-    const padL = isEalDownFork ? 206 : (isTklDownFork ? 250 : (n <= 2 ? 260 : (n > 16 ? 38 : 56)));
-    const padR = isEalFullFork ? 206 : (isTklFullFork ? 250 : (n <= 2 ? 260 : (n > 16 ? 38 : 56)));
+    const icMeta = computeMultiInterchangeSides(mainList, mainOffset, state.route, nextIdx, isViaRac);
+    let padL = isEalDownFork ? 206 : (isTklDownFork ? 250 : (n <= 2 ? 260 : (n > 16 ? 38 : 56)));
+    let padR = isEalFullFork ? 206 : (isTklFullFork ? 250 : (n <= 2 ? 260 : (n > 16 ? 38 : 56)));
+    if (icMeta[0]?.isMulti && icMeta[0].side === -1) padL = Math.max(padL, 156);
+    if (icMeta[n - 1]?.isMulti && icMeta[n - 1].side === 1) padR = Math.max(padR, 156);
     const step = n > 1 ? (W - padL - padR) / (n - 1) : 0;
     const xs = mainList.map((_, i) => padL + i * step);
 
@@ -914,15 +1089,15 @@ function buildDrmSvgContent(state, route, isZoomMode) {
         overlayLayer += svgStationLabel(xPoa, yDn + 36, 'LHP', !lhpIsNext, 20, 11);
     }
 
-    // Interchange stems drawn behind station circles (skipped automatically for passed/bypassed stations!)
+    // Interchange stems/bars drawn behind station circles/capsules (skipped automatically for passed/bypassed stations!)
     mainList.forEach((code, i) => {
         const globalIdx = mainOffset + i;
         const isBypassedFot = isViaRac && code === 'FOT';
         const isPassed = globalIdx < nextIdx || isBypassedFot;
-        trackLayer += svgInterchangeStems(xs[i], trackY, state.route, code, isPassed, false);
+        trackLayer += svgInterchangeStems(xs[i], trackY, state.route, code, isPassed, false, icMeta[i], dotR, step);
     });
 
-    // Main-line station dots & labels
+    // Main-line station dots/capsules & labels
     mainList.forEach((code, i) => {
         const globalIdx = mainOffset + i;
         const isBypassedFot = isViaRac && code === 'FOT';
@@ -938,6 +1113,10 @@ function buildDrmSvgContent(state, route, isZoomMode) {
             const flashCls = isNext && !isDocked ? 'svg-next-flash' : '';
             overlayLayer += `<rect x="${x - 13}" y="${trackY - 40}" width="26" height="64" rx="13" fill="${fillCol}" stroke="${isPassed ? passedStroke : '#000000'}" stroke-width="3.8" class="${flashCls}"/>`;
             overlayLayer += svgStationLabel(x, trackY + 46, code, isPassed, zhSize, enSize, 'middle', labelMaxW);
+        } else if (icMeta[i]?.isMulti) {
+            overlayLayer += svgMultiInterchangePill(x, trackY, icMeta[i].interchanges.length, false, dotR, isNext, isDocked);
+            const yOffset = n > 19 && i % 2 === 1 ? 64 : 42;
+            overlayLayer += svgStationLabel(x, trackY + yOffset, code, isPassed, zhSize, enSize, 'middle', labelMaxW);
         } else {
             const fillCol = isPassed ? '#ffffff' : (isNext && isDocked ? '#ffffff' : '#ffd000');
             const strokeCol = isPassed ? passedStroke : '#000000';
