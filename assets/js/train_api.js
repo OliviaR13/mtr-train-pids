@@ -84,9 +84,9 @@ function normalizeEntries(rawList, routeCode, sta, direction, sysTime, isDelay, 
             if (ttnt === 0) {
                 deltaMs = Math.min(Math.max(deltaMs, -10_000), 10_000);
             } else if (ttnt === 1) {
-                // Keep ttnt=1 within imminent window even when feed timestamps are rounded to whole minutes
-                if (deltaMs > 58_000) deltaMs = 42_000;
-                else if (deltaMs < 12_000) deltaMs = 20_000;
+                // Keep ttnt=1 realistic without chopping 20s off the real arrival countdown
+                if (deltaMs > 75_000) deltaMs = 55_000;
+                else if (deltaMs < 15_000) deltaMs = 18_000;
             }
             const localArrMs = fetchedAt + deltaMs;
 

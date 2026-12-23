@@ -9,9 +9,10 @@ import {
 } from './static/data.js';
 import { fetchStationSchedule } from './train_api.js';
 
-const DOCK_DWELL_SEC = 22;
-const DOOR_CLOSING_SEC = 6;
-const ARRIVING_THRESHOLD_SEC = 42;
+const DOCK_DWELL_SEC = 14;
+const DOOR_CLOSING_SEC = 5;
+const TTNT0_MAX_HOLD_SEC = 28;
+const ARRIVING_THRESHOLD_SEC = 48;
 const FINAL_APPROACH_THRESHOLD_SEC = 18;
 const DOCKED_THRESHOLD_SEC = 10;
 
@@ -109,6 +110,10 @@ export class LiveTrainFollower {
         this.enteredFinalApproach = false;
         this.dockedSinceMs = null;
         this.departingSinceMs = null;
+        this.lastApiTtnt = null;
+        this.lastApiTimeType = '';
+        this.lastApiIsDeparture = false;
+        this.trainClearedFromCurr = false;
         this.terminated = false;
         this.statusNote = '';
         this.boardedFromStation = '';
@@ -121,6 +126,10 @@ export class LiveTrainFollower {
         this.enteredFinalApproach = false;
         this.dockedSinceMs = null;
         this.departingSinceMs = null;
+        this.lastApiTtnt = null;
+        this.lastApiTimeType = '';
+        this.lastApiIsDeparture = false;
+        this.trainClearedFromCurr = false;
     }
 
     advancePhaseMonotonic(nextPhase) {
@@ -129,6 +138,10 @@ export class LiveTrainFollower {
             this.highestPhaseRank = nextRank;
             this.phase = nextPhase;
         }
+    }
+
+    isApiStillArriving() {
+        return this.liveConnected && !this.trainClearedFromCurr && this.lastApiTtnt != null && this.lastApiTtnt >= 1 && !this.lastApiIsDeparture;
     }
 
     /**
@@ -217,6 +230,9 @@ export class LiveTrainFollower {
                 this.ttnt = chosen.ttnt;
                 this.remainingSec = Math.max(0, Math.round((this.targetArrivalMs - now) / 1000));
                 this.resetLegPhaseLock();
+                this.lastApiTtnt = chosen.ttnt;
+                this.lastApiTimeType = chosen.timeType || '';
+                this.lastApiIsDeparture = Boolean(chosen.isDeparture);
                 this.syncPhaseFromCountdown(now, chosen);
                 this.statusNote = chosen.ttnt <= 1 ? '列車即將到達上車站' : '已鎖定實時列車';
             }
@@ -264,20 +280,25 @@ export class LiveTrainFollower {
         const currList = currSched.ok ? (currSched[this.direction] ?? []) : [];
         const isImminentLocked = this.highestPhaseRank >= PHASE_RANK[JourneyPhase.ARRIVING];
 
-        // Once ARRIVING/DOCKED/DEPARTING, tighten tolerance & forbid ttnt>=2 so a following train 2 min behind can NEVER hijack!
+        // Once live API has confirmed ttnt<=1 (ARRIVING/DOCKED/DEPARTING), tighten tolerance & forbid ttnt>=2 so a following train 2 min behind can NEVER hijack!
+        const apiConfirmedImminent = isImminentLocked && this.lastApiTtnt != null && this.lastApiTtnt <= 1;
         const match = findMatchingTrain(currList, {
             dest: this.destCode,
             viaRoute: this.viaRoute,
             expectedArrivalMs: this.targetArrivalMs,
-            maxEarlyMs: isImminentLocked ? 60_000 : 95_000,
-            maxLateMs: isImminentLocked ? 30_000 : 70_000,
-            maxTtnt: isImminentLocked ? 1 : Infinity
+            maxEarlyMs: isImminentLocked ? 65_000 : 95_000,
+            maxLateMs: isImminentLocked ? 45_000 : 70_000,
+            maxTtnt: apiConfirmedImminent ? 1 : Infinity
         });
 
         let stationChanged = false;
 
         if (match) {
             const entry = match.entry;
+            this.trainClearedFromCurr = false;
+            this.lastApiTtnt = entry.ttnt;
+            this.lastApiTimeType = entry.timeType || '';
+            this.lastApiIsDeparture = Boolean(entry.isDeparture);
             this.plat = entry.plat || this.plat;
             this.carCount = entry.carCount || this.carCount;
             this.firstClassCar = entry.firstClassCar ?? this.firstClassCar;
@@ -293,16 +314,20 @@ export class LiveTrainFollower {
 
             // Monotonic targetArrivalMs anchoring:
             // - Never jump backward once DOCKED or DEPARTING.
-            // - Once ARRIVING, allow moving earlier smoothly, but NEVER let API jitter push remainingSec
-            //   back above ARRIVING (42s) or back out of FINAL_APPROACH (18s)!
+            // - Once ARRIVING, never let API jitter bounce remainingSec back out of ARRIVING or FINAL_APPROACH,
+            //   AND while MTR API still says ttnt===1 (Arriving), keep targetArrivalMs >= now+11s so local tick
+            //   never prematurely docks or leaves before the real train arrives!
             if (this.highestPhaseRank < PHASE_RANK[JourneyPhase.DOCKED]) {
                 if (this.highestPhaseRank >= PHASE_RANK[JourneyPhase.ARRIVING]) {
                     const maxAllowedMs = this.enteredFinalApproach
                         ? now + (FINAL_APPROACH_THRESHOLD_SEC - 1) * 1000
-                        : now + (ARRIVING_THRESHOLD_SEC - 2) * 1000;
-                    const dampedMs = Math.min(match.arrMs, this.targetArrivalMs + 5_000, maxAllowedMs);
-                    if (dampedMs > now - 10_000) {
-                        this.targetArrivalMs = dampedMs;
+                        : now + 58_000;
+                    let anchoredMs = Math.min(match.arrMs, this.targetArrivalMs + 6_000, maxAllowedMs);
+                    if (entry.ttnt === 1 && !entry.isDeparture) {
+                        anchoredMs = Math.max(anchoredMs, now + (DOCKED_THRESHOLD_SEC + 1) * 1000);
+                    }
+                    if (anchoredMs > now - 10_000) {
+                        this.targetArrivalMs = anchoredMs;
                     }
                 } else if (match.arrMs > now - 15_000) {
                     this.targetArrivalMs = match.arrMs;
@@ -312,7 +337,7 @@ export class LiveTrainFollower {
             this.remainingSec = Math.max(0, Math.round((this.targetArrivalMs - now) / 1000));
             this.syncPhaseFromCountdown(now, entry);
 
-            // Check if dwell + door-closing completed and train is ready to hand over to next station
+            // NEVER hand over to next station while live API still reports ttnt === 1 (Arriving)!
             if (this.shouldHandoverByDwell(now, nextSta)) {
                 stationChanged = this.handoverToNextStation(now, nextSched);
             }
@@ -320,6 +345,9 @@ export class LiveTrainFollower {
             // Our tracked train is NO LONGER in currSta's upcoming list!
             const pastOrNearArrival = isImminentLocked || now >= this.targetArrivalMs - 75_000;
             if (pastOrNearArrival) {
+                this.trainClearedFromCurr = true;
+                this.lastApiTtnt = 0;
+
                 const segSec = nextSta ? getSegmentDurationSec(this.route, currSta, nextSta) : 120;
                 const nextList = nextSched?.ok ? (nextSched[this.direction] ?? []) : [];
                 const alreadyPastCurr = nextSta ? findMatchingTrain(nextList, {
@@ -342,17 +370,21 @@ export class LiveTrainFollower {
                         this.terminated = true;
                         this.statusNote = '已抵達終點站';
                     }
-                } else if (this.shouldHandoverByDwell(now, nextSta) || (alreadyPastCurr && this.highestPhaseRank >= PHASE_RANK[JourneyPhase.DOCKED])) {
+                } else if (this.shouldHandoverByDwell(now, nextSta) || (this.highestPhaseRank >= PHASE_RANK[JourneyPhase.DEPARTING])) {
                     stationChanged = this.handoverToNextStation(now, nextSched);
                 } else if (this.highestPhaseRank >= PHASE_RANK[JourneyPhase.DOCKED]) {
-                    // Already docked and disappeared from currSta -> accelerate smoothly into DEPARTING so handover happens cleanly
-                    if (!this.departingSinceMs) this.departingSinceMs = now;
-                    this.advancePhaseMonotonic(JourneyPhase.DEPARTING);
-                    this.remainingSec = 0;
-                    this.ttnt = 0;
+                    const dockedSec = this.dockedSinceMs ? (now - this.dockedSinceMs) / 1000 : 0;
+                    if (alreadyPastCurr && dockedSec >= 8) {
+                        stationChanged = this.handoverToNextStation(now, nextSched);
+                    } else {
+                        // Train has just cleared currSta's feed -> show brief door-closing before handover
+                        if (!this.departingSinceMs) this.departingSinceMs = now;
+                        this.advancePhaseMonotonic(JourneyPhase.DEPARTING);
+                        this.remainingSec = 0;
+                        this.ttnt = 0;
+                    }
                 } else {
-                    // Disappeared while ARRIVING/CRUISING near station: train just pulled in!
-                    // Dock briefly (unless nextSta confirms it already departed well ahead) instead of reverting or skipping stop.
+                    // Disappeared while ARRIVING/CRUISING near station: train pulled in and is clearing platform
                     if (alreadyPastCurr && (alreadyPastCurr.arrMs - now) < (segSec - 25) * 1000) {
                         stationChanged = this.handoverToNextStation(now, nextSched);
                     } else {
@@ -360,7 +392,7 @@ export class LiveTrainFollower {
                         this.remainingSec = 0;
                         this.ttnt = 0;
                         this.enteredFinalApproach = true;
-                        if (!this.dockedSinceMs) this.dockedSinceMs = now;
+                        if (!this.dockedSinceMs) this.dockedSinceMs = now - 6000;
                         this.advancePhaseMonotonic(JourneyPhase.DOCKED);
                     }
                 }
@@ -398,20 +430,34 @@ export class LiveTrainFollower {
     /**
      * Strictly monotonic phase transition for the current target station.
      * Aligned with mtr-pids-zh-cn heavy-rail semantics:
-     * - API ttnt === 0 => DOCKED / DEPARTING (never reverts to ARRIVING/CRUISING, even when EAL timetype='A')
-     * - API ttnt === 1 => ARRIVING (or DEPARTING when API explicitly marks departure at origin/terminus)
+     * - While live API still reports ttnt === 1 (Arriving, !isDeparture): ALWAYS stay in ARRIVING
+     *   (never prematurely dock or depart before the real train arrives!).
+     * - When live API transitions to ttnt === 0 (or train leaves currSta): DOCKED -> DEPARTING -> handover.
      * - Once ARRIVING is entered, phase NEVER regresses back to CRUISING until handoverToNextStation().
      */
     syncPhaseFromCountdown(now, apiEntry = null) {
         const isTerminus = this.targetIdx >= this.stations.length - 1;
-        const apiTtnt = apiEntry ? apiEntry.ttnt : null;
-        const apiTimeType = apiEntry ? apiEntry.timeType : '';
-        const apiIsDeparture = apiEntry ? Boolean(apiEntry.isDeparture) : false;
+        const effTtnt = apiEntry ? apiEntry.ttnt : this.lastApiTtnt;
+        const effTimeType = apiEntry ? (apiEntry.timeType || '') : this.lastApiTimeType;
+        const effIsDeparture = apiEntry ? Boolean(apiEntry.isDeparture) : this.lastApiIsDeparture;
 
-        // 1. Official MTR ttnt === 0 (or countdown <= 10s): Train is at platform (DOCKED) -> DEPARTING
-        if (apiTtnt === 0 || this.remainingSec <= DOCKED_THRESHOLD_SEC) {
+        // Live API explicitly says this train has NOT reached the platform yet (ttnt >= 1, not departing):
+        // Hold cleanly in ARRIVING (Early -> Final Approach) and NEVER race ahead into DOCKED/DEPARTING!
+        const apiNotYetAtPlatform = this.liveConnected && !this.trainClearedFromCurr && effTtnt != null && effTtnt >= 1 && !effIsDeparture;
+        const apiStillArriving = apiNotYetAtPlatform && effTtnt === 1;
+
+        // 1. Train at platform (DOCKED) -> Door closing (DEPARTING)
+        const shouldDock = !apiNotYetAtPlatform && (
+            this.highestPhaseRank >= PHASE_RANK[JourneyPhase.DOCKED] ||
+            effTtnt === 0 ||
+            this.trainClearedFromCurr ||
+            (effTtnt === 1 && effIsDeparture) ||
+            ((!this.liveConnected || effTtnt == null) && this.remainingSec <= DOCKED_THRESHOLD_SEC)
+        );
+
+        if (shouldDock) {
             this.enteredFinalApproach = true;
-            this.targetArrivalMs = Math.min(this.targetArrivalMs, now + DOCKED_THRESHOLD_SEC * 1000);
+            this.targetArrivalMs = Math.min(this.targetArrivalMs, now);
             if (!this.dockedSinceMs) this.dockedSinceMs = now;
             const dockedSec = (now - this.dockedSinceMs) / 1000;
 
@@ -426,7 +472,7 @@ export class LiveTrainFollower {
                 return;
             }
 
-            if ((apiTimeType === 'D' && dockedSec >= 6) || dockedSec >= DOCK_DWELL_SEC) {
+            if ((effTimeType === 'D' && dockedSec >= 8) || dockedSec >= DOCK_DWELL_SEC) {
                 if (!this.departingSinceMs) this.departingSinceMs = now;
                 this.advancePhaseMonotonic(JourneyPhase.DEPARTING);
             } else {
@@ -437,22 +483,16 @@ export class LiveTrainFollower {
             return;
         }
 
-        // 2. Official MTR ttnt === 1 (or countdown <= 42s) OR already locked into ARRIVING:
-        if (apiTtnt === 1 || this.remainingSec <= ARRIVING_THRESHOLD_SEC || this.highestPhaseRank >= PHASE_RANK[JourneyPhase.ARRIVING]) {
-            if (apiTtnt === 1 && apiIsDeparture && !isTerminus && this.targetIdx === 0) {
-                if (!this.departingSinceMs) this.departingSinceMs = now;
-                this.advancePhaseMonotonic(JourneyPhase.DEPARTING);
-                this.ttnt = 0;
-                return;
-            }
-
+        // 2. Official MTR ttnt === 1 (Arriving) OR countdown <= ARRIVING_THRESHOLD_SEC OR already locked in ARRIVING
+        if (apiStillArriving || effTtnt === 1 || this.remainingSec <= ARRIVING_THRESHOLD_SEC || this.highestPhaseRank >= PHASE_RANK[JourneyPhase.ARRIVING]) {
             this.advancePhaseMonotonic(JourneyPhase.ARRIVING);
 
-            // Clamp remainingSec inside ARRIVING / FINAL_APPROACH so UI never flickers backward
-            if (this.remainingSec > ARRIVING_THRESHOLD_SEC) {
-                this.remainingSec = ARRIVING_THRESHOLD_SEC;
-                this.targetArrivalMs = now + ARRIVING_THRESHOLD_SEC * 1000;
+            // While API still says train hasn't reached platform (ttnt >= 1), hold remainingSec >= 11s so it never docks prematurely
+            if (apiNotYetAtPlatform && this.remainingSec <= DOCKED_THRESHOLD_SEC) {
+                this.remainingSec = DOCKED_THRESHOLD_SEC + 1;
+                this.targetArrivalMs = now + (DOCKED_THRESHOLD_SEC + 1) * 1000;
             }
+
             if (this.remainingSec <= FINAL_APPROACH_THRESHOLD_SEC) {
                 this.enteredFinalApproach = true;
             } else if (this.enteredFinalApproach) {
@@ -465,13 +505,26 @@ export class LiveTrainFollower {
 
         // 3. CRUISING (only reachable before ARRIVING has ever started on this leg)
         this.phase = JourneyPhase.CRUISING;
-        this.ttnt = apiTtnt != null ? Math.max(2, apiTtnt) : Math.max(2, Math.ceil(this.remainingSec / 60));
+        this.ttnt = effTtnt != null ? Math.max(2, effTtnt) : Math.max(2, Math.ceil(this.remainingSec / 60));
     }
 
     shouldHandoverByDwell(now, nextSta) {
         if (!nextSta) return false;
         if (!this.departingSinceMs) return false;
-        return (now - this.departingSinceMs) / 1000 >= DOOR_CLOSING_SEC;
+        // Never leave the station while live MTR API still reports this train as Arriving (ttnt === 1)!
+        if (this.isApiStillArriving()) return false;
+
+        const departingSec = (now - this.departingSinceMs) / 1000;
+        if (departingSec < DOOR_CLOSING_SEC) return false;
+
+        // If train already cleared currSta's live feed, or feed is offline, or API explicitly flagged Departing ('D'), hand over immediately
+        if (this.trainClearedFromCurr || !this.liveConnected || this.lastApiTimeType === 'D') {
+            return true;
+        }
+
+        // If live API still shows ttnt === 0 (feed hasn't cleared yet), wait up to TTNT0_MAX_HOLD_SEC total dwell before handing over
+        const totalDockedSec = this.dockedSinceMs ? (now - this.dockedSinceMs) / 1000 : departingSec;
+        return totalDockedSec >= TTNT0_MAX_HOLD_SEC;
     }
 
     handoverToNextStation(now, nextSched) {
@@ -505,6 +558,9 @@ export class LiveTrainFollower {
 
         if (matchedNext) {
             const entry = matchedNext.entry;
+            this.lastApiTtnt = entry.ttnt;
+            this.lastApiTimeType = entry.timeType || '';
+            this.lastApiIsDeparture = Boolean(entry.isDeparture);
             this.targetArrivalMs = matchedNext.arrMs;
             this.plat = entry.plat || this.plat;
             if (entry.hasFullPaxLoad) {
